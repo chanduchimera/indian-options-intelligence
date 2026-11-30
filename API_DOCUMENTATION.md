@@ -244,7 +244,24 @@ Calling unimplemented routers should yield **404** (not mounted) or **501**.
 
 ---
 
-## 9. Example: login with curl
+## 9. TradingView temporary check
+
+Default Setup 1 `mode` is `tradingview`. No scraping.
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/v1/tradingview/symbols` | no | Supported symbols + notes |
+| GET | `/api/v1/tradingview/snapshots` | yes | Latest stored snapshots |
+| POST | `/api/v1/tradingview/snapshots` | yes | Manual last-price snapshot from chart |
+| POST | `/api/v1/tradingview/webhook` | optional `X-IOI-Token` | TradingView alert intake |
+| GET/POST | `/api/v1/setup1/overview` / `evaluate?mode=tradingview` | yes | Regime/call evaluation from snapshot |
+
+Webhook body example: `{ "instrument": "NIFTY", "symbol": "NSE:NIFTY", "last_price": 24150.25, "exchange_ts": "..." }`.  
+TradingView cloud webhooks require public HTTPS on ports 80/443.
+
+---
+
+## 10. Example: login with curl
 
 ```bash
 curl -i -c cookies.txt -H "Content-Type: application/json" \

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.2] — TradingView temporary market check (2026-11-30)
+
+### Changed
+- Default market data mode is **TradingView** (not Kite) for temporary checks
+- Dashboard evaluate/overview defaults to `mode=tradingview`
+
+### Added
+- Official TradingView chart widgets (NIFTY / BANKNIFTY / SENSEX) under **TradingView Check**
+- Manual snapshot + optional alert webhook intake (`/api/v1/tradingview/*`)
+- Setup 1 context builder from TradingView snapshots (OI/VIX stay unavailable → NO TRADE when gates fail)
+- Policy: no TradingView or NSE scraping; Kite remains optional later
+
 ## [0.2.1] — Paper monitor & fixture backtest (2026-11-30)
 
 ### Added

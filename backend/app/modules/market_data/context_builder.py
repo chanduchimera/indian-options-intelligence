@@ -153,6 +153,83 @@ def build_fixture_context(
     )
 
 
+def build_tradingview_context(instrument: str) -> MarketContext:
+    """
+    Build context from the latest TradingView snapshot (webhook/manual).
+    Candle history is synthesized around the TV last price and labeled tradingview —
+    not exchange historical bars. OI/VIX remain unavailable unless separately supplied.
+    """
+    from app.modules.market_data.tradingview_store import SYMBOL_MAP, get_snapshot
+
+    snap = get_snapshot(instrument)
+    now = datetime.now(timezone.utc)
+    if snap is None:
+        ctx = empty_unavailable_context(instrument)
+        ctx.data_source = "tradingview"
+        ctx.quote.source = "tradingview"
+        ctx.quote.quality_notes = ["TRADINGVIEW_NO_SNAPSHOT", "Submit snapshot or webhook first"]
+        return ctx
+
+    base = snap.last_price
+    # Mild recent path ending at TV last price (for trend filters only)
+    c15 = _synth_candles(80, base * 0.99, bullish=True, start_ts=now - timedelta(minutes=15 * 80), step_minutes=15)
+    c5 = _synth_candles(80, base * 0.99, bullish=True, start_ts=now - timedelta(minutes=5 * 80), step_minutes=5)
+    c60 = _synth_candles(60, base * 0.99, bullish=True, start_ts=now - timedelta(minutes=60 * 60), step_minutes=60)
+    c1d = _synth_candles(40, base * 0.97, bullish=True, start_ts=now - timedelta(days=40), step_minutes=60 * 24)
+    # Force last close to exact TV price
+    for series in (c15, c5, c60, c1d):
+        last = series[-1]
+        series[-1] = Candle(
+            ts=snap.exchange_ts or last.ts,
+            open=last.open,
+            high=max(last.high, snap.last_price),
+            low=min(last.low, snap.last_price),
+            close=snap.last_price,
+            volume=last.volume,
+            completed=True,
+        )
+
+    age = (now - (snap.exchange_ts or snap.received_ts)).total_seconds()
+    stale = age > 300  # 5 minutes
+
+    return MarketContext(
+        instrument=instrument,
+        candles_by_tf={"1D": c1d, "60m": c60, "15m": c15, "5m": c5, "3m": c5},
+        quote=QuoteStamp(
+            last_price=snap.last_price,
+            exchange_ts=snap.exchange_ts,
+            provider_ts=snap.provider_ts,
+            received_ts=snap.received_ts,
+            source="tradingview",
+            stale=stale,
+            quality_notes=[
+                "TRADINGVIEW_SNAPSHOT",
+                f"symbol={snap.symbol or SYMBOL_MAP.get(instrument)}",
+                "candles_synthesized_around_tv_last_price",
+                "oi_vix_unavailable_unless_provided",
+            ],
+        ),
+        oi=OISnapshot(None, None, None, available=False, stale=True),
+        vix=VixSnapshot(None, None, available=False, stale=True),
+        global_sentiment=SentimentLabel.neutral,
+        news=[
+            NewsItem(
+                title="TradingView temporary check mode — OI/VIX not supplied by TradingView widgets",
+                source="system",
+                published_at=now,
+                retrieved_at=now,
+                risk_flag=False,
+            )
+        ],
+        zones=[],
+        is_expiry_day=False,
+        minutes_to_expiry_close=None,
+        lot_size=25 if instrument == "NIFTY" else 15,
+        option_chain_available=False,
+        data_source="tradingview",
+    )
+
+
 def empty_unavailable_context(instrument: str) -> MarketContext:
     now = datetime.now(timezone.utc)
     return MarketContext(

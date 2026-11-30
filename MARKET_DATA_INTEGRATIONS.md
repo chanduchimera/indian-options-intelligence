@@ -5,6 +5,20 @@
 
 Focus underlyings: **NIFTY 50** (`NIFTY`), **BANK NIFTY** (`BANKNIFTY`), **SENSEX** (`SENSEX`).
 
+### Temporary check (current default): TradingView
+
+| Piece | Behavior |
+| --- | --- |
+| UI | Official TradingView advanced-chart embed (`TradingViewChart`) — visual only |
+| Intake | Manual snapshot POST or TradingView alert webhook → `data/tradingview_snapshots.json` |
+| Evaluate | `mode=tradingview` builds context from latest snapshot; candles are synthesized around TV last price |
+| Gaps | OI / India VIX / option chain are **not** provided by widgets → Setup 1 correctly leans **NO TRADE** |
+| Forbidden | Scraping TradingView pages or NSE HTML |
+| Later | Zerodha Kite Connect when API key + access token are configured (`mode=kite`) |
+
+Env: `MARKET_DATA_MODE=tradingview`, optional `TRADINGVIEW_WEBHOOK_TOKEN`.  
+Webhook note: TradingView cloud alerts only POST to public HTTPS on ports 80/443 — use a tunnel for local alert delivery.
+
 ---
 
 ## 1. Goals

@@ -14,7 +14,7 @@ function DashboardHome() {
   async function load() {
     setError(null);
     try {
-      setData(await setup1Api.overview("NIFTY", "fixture", "bullish_trend"));
+      setData(await setup1Api.overview("NIFTY", "tradingview", "bullish_trend"));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load overview");
     }
@@ -28,7 +28,7 @@ function DashboardHome() {
     setBusy(true);
     setError(null);
     try {
-      const res = await setup1Api.evaluate("NIFTY", "fixture", "bullish_trend");
+      const res = await setup1Api.evaluate("NIFTY", "tradingview", "bullish_trend");
       setEvalResult(res);
       await load();
     } catch (e) {

@@ -16,6 +16,7 @@ venv/
 htmlcov/
 backend/*.db
 backend/dev.db
+data/tradingview_snapshots.json
 
 # Node
 node_modules/
@@ -34,3 +35,4 @@ Thumbs.db
 # Docker volumes / logs
 *.log
 docker-data/
+.venv

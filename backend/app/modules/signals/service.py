@@ -21,7 +21,11 @@ from app.db.setup1_models import (
     StrategyConfig,
     TradingCall,
 )
-from app.modules.market_data.context_builder import build_fixture_context, empty_unavailable_context
+from app.modules.market_data.context_builder import (
+    build_fixture_context,
+    build_tradingview_context,
+    empty_unavailable_context,
+)
 from app.modules.signals.call_engine import evaluate_setup1, new_call_id
 from app.modules.strategy.params import (
     DEFAULT_PARAMS,
@@ -60,9 +64,12 @@ def resolve_context(instrument: str, mode: str, scenario: str) -> MarketContext:
     mode = mode.lower()
     if mode in {"fixture", "mock"}:
         return build_fixture_context(instrument, scenario=scenario)  # type: ignore[arg-type]
+    if mode in {"tradingview", "tv"}:
+        # Temporary check path: TradingView snapshot/webhook + official widgets in UI.
+        # Do not scrape TradingView or NSE pages.
+        return build_tradingview_context(instrument)
     if mode == "kite":
-        # Live Kite wiring requires credentials; until configured, return unavailable.
-        # Do not scrape NSE. Do not invent quotes.
+        # Optional later; prefer TradingView for temporary checks.
         return empty_unavailable_context(instrument)
     return empty_unavailable_context(instrument)
 
@@ -71,7 +78,7 @@ async def run_evaluation(
     db: AsyncSession,
     *,
     instrument: str,
-    mode: str = "fixture",
+    mode: str = "tradingview",
     scenario: str = "bullish_trend",
 ) -> dict:
     await ensure_strategy_config(db)

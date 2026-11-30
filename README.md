@@ -1,6 +1,6 @@
 # IndianOptionsIntelligence
 
-Modular monolith for **Indian index options intelligence** — focused on **NIFTY 50**, **BANK NIFTY**, and **SENSEX**. Milestone 1 delivers authentication, session management, admin/audit shells, health checks, and **provider interface stubs**. Paper trading and live execution come later; there is **no live order placement** in M1.
+Modular monolith for **Indian index options intelligence** — focused on **NIFTY 50**, **BANK NIFTY**, and **SENSEX**. Auth shell, Setup 1 regime/call engine, paper monitoring, and a **TradingView temporary market check** (official widgets + snapshot/webhook intake). Paper trading only — **no live order placement**. Default data mode is TradingView (not Kite); OI/VIX are not supplied by TV widgets so many evaluations correctly choose **NO TRADE**.
 
 | Layer | Stack | Port |
 | --- | --- | --- |

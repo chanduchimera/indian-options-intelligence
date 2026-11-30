@@ -20,11 +20,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const setup1Api = {
-  overview: (instrument = "NIFTY", mode = "fixture", scenario = "bullish_trend") =>
+  overview: (instrument = "NIFTY", mode = "tradingview", scenario = "bullish_trend") =>
     request<Record<string, unknown>>(
       `/api/v1/setup1/overview?instrument=${instrument}&mode=${mode}&scenario=${scenario}`
     ),
-  evaluate: (instrument = "NIFTY", mode = "fixture", scenario = "bullish_trend") =>
+  evaluate: (instrument = "NIFTY", mode = "tradingview", scenario = "bullish_trend") =>
     request<Record<string, unknown>>(
       `/api/v1/setup1/evaluate?instrument=${instrument}&mode=${mode}&scenario=${scenario}`,
       { method: "POST" }
