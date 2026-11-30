@@ -32,7 +32,8 @@ export default function LoginPage() {
         <p className="text-xs uppercase tracking-[0.22em] text-accent">IndianOptionsIntelligence</p>
         <h1 className="mt-2 text-2xl font-semibold">Sign in</h1>
         <p className="mt-2 text-sm text-mute">
-          Paper-trading foundation (Milestone 1). Local development only.
+          Paper-trading demo. Use <span className="text-ink">admin@example.com</span> /{" "}
+          <span className="text-ink">ChangeMeAdmin!234</span>
         </p>
 
         <form onSubmit={onSubmit} className="mt-8 space-y-4">
