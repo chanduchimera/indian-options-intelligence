@@ -35,7 +35,6 @@ function CallsView() {
     setError(null);
     setFlash(null);
     try {
-      await setup1Api.updateMarketPack(instrument, { scenario });
       const res = await setup1Api.evaluate(instrument, "live", scenario);
       if (res.decision === "CALL") {
         const call = (res.call || {}) as Record<string, unknown>;

@@ -40,6 +40,10 @@ type Store = {
   seeded: boolean;
 };
 
+const MAX_CALLS = 100;
+const MAX_ALERTS = 100;
+const MAX_NO_TRADES = 100;
+
 const g = globalThis as unknown as { __ioiStore?: Store };
 
 function emptyStore(): Store {
@@ -83,25 +87,38 @@ function defaultPack(instrument: string): MarketPack {
   };
 }
 
+/** Cap shared in-memory collections so any signed-in user cannot grow them without bound. */
+export function trimStore(): void {
+  const store = getStore();
+  if (store.calls.length > MAX_CALLS) store.calls.length = MAX_CALLS;
+  if (store.alerts.length > MAX_ALERTS) store.alerts.length = MAX_ALERTS;
+  if (store.noTrades.length > MAX_NO_TRADES) store.noTrades.length = MAX_NO_TRADES;
+}
+
 export async function ensureSeeded(): Promise<void> {
   const store = getStore();
   if (store.seeded) return;
 
-  const adminHash = await bcrypt.hash("ChangeMeAdmin!234", 10);
-  const admin: User = {
-    id: "user-admin",
-    email: "admin@example.com",
-    full_name: "Local Admin",
-    is_active: true,
-    role: { id: "role-admin", name: "admin" },
-    created_at: new Date().toISOString(),
-    password_hash: adminHash,
-  };
-  store.users.set(admin.email, admin);
-
   for (const sym of ["NIFTY", "BANKNIFTY", "SENSEX"]) {
     store.packs.set(sym, defaultPack(sym));
   }
+
+  // Admin is created only when APP_ADMIN_EMAIL + APP_ADMIN_PASSWORD are provided by the host.
+  // Never embed a password string in source.
+  const adminEmail = (process.env.APP_ADMIN_EMAIL || "").trim().toLowerCase();
+  const adminPassword = process.env.APP_ADMIN_PASSWORD || "";
+  if (adminEmail && adminPassword.length >= 12) {
+    store.users.set(adminEmail, {
+      id: "user-admin",
+      email: adminEmail,
+      full_name: "Admin",
+      is_active: true,
+      role: { id: "role-admin", name: "admin" },
+      created_at: new Date().toISOString(),
+      password_hash: await bcrypt.hash(adminPassword, 10),
+    });
+  }
+
   store.seeded = true;
 }
 

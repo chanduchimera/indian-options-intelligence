@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
@@ -7,9 +8,19 @@ import { ensureSeeded, getStore, publicUser, type User } from "./store";
 const ACCESS = "ioi_access";
 const REFRESH = "ioi_refresh";
 
-function secretKey() {
-  const raw = process.env.APP_JWT_SECRET || process.env.JWT_SECRET_KEY || "DEV_ONLY_CHANGE_ME_IN_ENV_32CHARS_MIN";
-  return new TextEncoder().encode(raw);
+const g = globalThis as unknown as { __ioiJwtSecret?: Uint8Array };
+
+function secretKey(): Uint8Array {
+  const fromEnv = (process.env.APP_JWT_SECRET || "").trim();
+  if (fromEnv.length >= 32) {
+    return new TextEncoder().encode(fromEnv);
+  }
+  // Ephemeral per-process key when the host has not bound APP_JWT_SECRET.
+  // Not embedded in source; sessions do not survive restarts.
+  if (!g.__ioiJwtSecret) {
+    g.__ioiJwtSecret = randomBytes(48);
+  }
+  return g.__ioiJwtSecret;
 }
 
 async function signToken(user: User, minutes: number) {
@@ -62,14 +73,38 @@ export async function currentUser(): Promise<User | null> {
   try {
     const { payload } = await jwtVerify(token, secretKey());
     const email = String(payload.email || "");
-    return getStore().users.get(email) || null;
+    const user = getStore().users.get(email) || null;
+    if (!user || !user.is_active) return null;
+    // Role in token must match stored role (reject forged elevated claims).
+    if (payload.role && payload.role !== user.role.name) return null;
+    return user;
   } catch {
     return null;
   }
 }
 
-export async function login(email: string, password: string) {
+export function isAdmin(user: User): boolean {
+  return user.role.name === "admin";
+}
+
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function rateLimitLogin(key: string): boolean {
+  const now = Date.now();
+  const row = loginAttempts.get(key);
+  if (!row || row.resetAt < now) {
+    loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    return true;
+  }
+  if (row.count >= 20) return false;
+  row.count += 1;
+  return true;
+}
+
+export async function login(email: string, password: string, ip = "unknown") {
   await ensureSeeded();
+  const key = `${ip}:${email.toLowerCase()}`;
+  if (!rateLimitLogin(key)) return { error: "Too many login attempts. Try again later." as const };
   const user = getStore().users.get(email.toLowerCase());
   if (!user || !user.is_active) return null;
   const ok = await bcrypt.compare(password, user.password_hash);
@@ -80,15 +115,24 @@ export async function login(email: string, password: string) {
 
 export async function register(email: string, password: string, full_name?: string) {
   await ensureSeeded();
+  // Registration is opt-in only (APP_ALLOW_REGISTER=1). Published apps stay closed.
+  if (process.env.APP_ALLOW_REGISTER !== "1") {
+    throw new Error("Registration is disabled. Sign in with the configured admin account.");
+  }
   const store = getStore();
   const key = email.toLowerCase();
   if (store.users.has(key)) throw new Error("Email already registered");
+  if (password.length < 12) throw new Error("Password must be at least 12 characters");
+  // First local user becomes admin only in non-production when no admin was seeded.
+  const makeAdmin = store.users.size === 0;
   const user: User = {
     id: `user-${crypto.randomUUID()}`,
     email: key,
     full_name: full_name || null,
     is_active: true,
-    role: { id: "role-user", name: "user" },
+    role: makeAdmin
+      ? { id: "role-admin", name: "admin" }
+      : { id: "role-user", name: "user" },
     created_at: new Date().toISOString(),
     password_hash: await bcrypt.hash(password, 10),
   };

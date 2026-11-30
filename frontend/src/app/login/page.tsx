@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -32,8 +31,7 @@ export default function LoginPage() {
         <p className="text-xs uppercase tracking-[0.22em] text-accent">IndianOptionsIntelligence</p>
         <h1 className="mt-2 text-2xl font-semibold">Sign in</h1>
         <p className="mt-2 text-sm text-mute">
-          Paper-trading demo. Use <span className="text-ink">admin@example.com</span> /{" "}
-          <span className="text-ink">ChangeMeAdmin!234</span>
+          Paper-trading demo. Sign in with the admin email and password configured in app secrets.
         </p>
 
         <form onSubmit={onSubmit} className="mt-8 space-y-4">
@@ -76,13 +74,7 @@ export default function LoginPage() {
         </form>
 
         <p className="mt-6 text-sm text-mute">
-          No account?{" "}
-          <Link href="/register" className="text-accent hover:underline">
-            Create one
-          </Link>
-        </p>
-        <p className="mt-3 text-[11px] text-mute">
-          Dev admin seed: <code className="text-ink">admin@example.com</code> — change after first login.
+          Public registration is disabled. Use the admin credentials from app secrets.
         </p>
       </div>
     </div>

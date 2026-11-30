@@ -1,5 +1,5 @@
 import "server-only";
-import { ensureSeeded, getStore, type MarketPack } from "./store";
+import { ensureSeeded, getStore, trimStore, type MarketPack } from "./store";
 
 function packOf(instrument: string): MarketPack {
   const store = getStore();
@@ -69,6 +69,7 @@ export async function evaluate(instrument: string, scenario: string) {
       conditions: [],
     };
     store.noTrades.unshift({ ...audit, instrument, at: new Date().toISOString() });
+    trimStore();
     return { decision: "NO_TRADE", audit, data_source: "live", regime: "sideways" };
   }
 
@@ -143,6 +144,7 @@ export async function evaluate(instrument: string, scenario: string) {
     message: call.reason_summary,
     created_at: now,
   });
+  trimStore();
 
   return {
     decision: "CALL",

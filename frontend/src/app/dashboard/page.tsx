@@ -37,8 +37,6 @@ function DashboardHome() {
     setBusy(true);
     setError(null);
     try {
-      // Keep pack scenario aligned with the bias selected on the dashboard.
-      await setup1Api.updateMarketPack(instrument, { scenario });
       const res = await setup1Api.evaluate(instrument, "live", scenario);
       setEvalResult(res);
       await load();

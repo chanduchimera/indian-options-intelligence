@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   clearAuthCookies,
   currentUser,
+  isAdmin,
   login,
   register,
 } from "@/lib/server/auth";
@@ -13,8 +14,7 @@ import {
   overview,
   updatePack,
 } from "@/lib/server/setup1";
-import { ensureSeeded, getStore } from "@/lib/server/store";
-import { publicUser } from "@/lib/server/store";
+import { ensureSeeded, getStore, publicUser, trimStore } from "@/lib/server/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,10 +29,26 @@ function unauthorized() {
   return json({ detail: "Not authenticated" }, 401);
 }
 
+function forbidden() {
+  return json({ detail: "Admin role required" }, 403);
+}
+
 async function requireUser() {
+  return currentUser();
+}
+
+async function requireAdmin() {
   const user = await currentUser();
   if (!user) return null;
+  if (!isAdmin(user)) return "forbidden" as const;
   return user;
+}
+
+function webhookAuthorized(req: NextRequest): boolean {
+  const expected = (process.env.APP_WEBHOOK_TOKEN || "").trim();
+  if (!expected) return false; // disabled until a secret is bound
+  const got = req.headers.get("x-ioi-token") || "";
+  return got.length > 0 && got === expected;
 }
 
 async function handle(req: NextRequest, path: string[]) {
@@ -40,13 +56,15 @@ async function handle(req: NextRequest, path: string[]) {
   const joined = path.join("/");
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
   // Auth
   if (joined === "auth/login" && method === "POST") {
     const body = await req.json();
-    const user = await login(String(body.email || ""), String(body.password || ""));
-    if (!user) return json({ detail: "Invalid email or password" }, 401);
-    return json(user);
+    const result = await login(String(body.email || ""), String(body.password || ""), ip);
+    if (result && "error" in result) return json({ detail: result.error }, 429);
+    if (!result) return json({ detail: "Invalid email or password" }, 401);
+    return json(result);
   }
   if (joined === "auth/register" && method === "POST") {
     try {
@@ -54,7 +72,7 @@ async function handle(req: NextRequest, path: string[]) {
       const user = await register(String(body.email || ""), String(body.password || ""), body.full_name);
       return json(user, 201);
     } catch (e) {
-      return json({ detail: e instanceof Error ? e.message : "Register failed" }, 409);
+      return json({ detail: e instanceof Error ? e.message : "Register failed" }, 403);
     }
   }
   if (joined === "auth/logout" && method === "POST") {
@@ -67,7 +85,7 @@ async function handle(req: NextRequest, path: string[]) {
     return json(publicUser(user));
   }
 
-  // Market pack
+  // Market pack — reads for any signed-in user; writes admin-only
   if (joined === "market-pack" && method === "GET") {
     if (!(await requireUser())) return unauthorized();
     return json({
@@ -77,7 +95,9 @@ async function handle(req: NextRequest, path: string[]) {
     });
   }
   if (joined.startsWith("market-pack/") && method === "PATCH") {
-    if (!(await requireUser())) return unauthorized();
+    const admin = await requireAdmin();
+    if (admin === null) return unauthorized();
+    if (admin === "forbidden") return forbidden();
     const instrument = joined.split("/")[1];
     const body = await req.json();
     const pack = await updatePack(instrument, body);
@@ -96,7 +116,9 @@ async function handle(req: NextRequest, path: string[]) {
     return json({ snapshots: Array.from(getStore().snapshots.values()) });
   }
   if (joined === "tradingview/snapshots" && method === "POST") {
-    if (!(await requireUser())) return unauthorized();
+    const admin = await requireAdmin();
+    if (admin === null) return unauthorized();
+    if (admin === "forbidden") return forbidden();
     const body = await req.json();
     const instrument = String(body.instrument || "NIFTY").toUpperCase();
     const snap = {
@@ -113,14 +135,14 @@ async function handle(req: NextRequest, path: string[]) {
     return json({ ok: true, snapshot: snap, pack });
   }
   if (joined === "tradingview/webhook" && method === "POST") {
+    if (!webhookAuthorized(req)) {
+      return json({ detail: "Webhook disabled or invalid token" }, 401);
+    }
     const body = await req.json().catch(() => ({}));
-    const instrument = String(body.instrument || body.symbol || "NIFTY").toUpperCase().includes("BANK")
-      ? "BANKNIFTY"
-      : String(body.instrument || body.symbol || "NIFTY").toUpperCase().includes("SENSEX")
-        ? "SENSEX"
-        : "NIFTY";
+    const raw = String(body.instrument || body.symbol || "NIFTY").toUpperCase();
+    const instrument = raw.includes("BANK") ? "BANKNIFTY" : raw.includes("SENSEX") ? "SENSEX" : "NIFTY";
     const last_price = Number(body.last_price ?? body.price ?? body.close);
-    if (!last_price) return json({ detail: "last_price required" }, 400);
+    if (!last_price || last_price <= 0) return json({ detail: "last_price required" }, 400);
     getStore().snapshots.set(instrument, {
       instrument,
       symbol: body.symbol || instrument,
@@ -143,7 +165,9 @@ async function handle(req: NextRequest, path: string[]) {
     if (!(await requireUser())) return unauthorized();
     const instrument = url.searchParams.get("instrument") || "NIFTY";
     const scenario = url.searchParams.get("scenario") || "bullish_trend";
-    return json(await evaluate(instrument, scenario));
+    const result = await evaluate(instrument, scenario);
+    trimStore();
+    return json(result);
   }
   if (joined === "setup1/calls" && method === "GET") {
     if (!(await requireUser())) return unauthorized();
@@ -154,7 +178,7 @@ async function handle(req: NextRequest, path: string[]) {
     const calls = await listCalls();
     return json(calls.filter((c) => !["closed", "stopped", "target_hit"].includes(String(c.status))));
   }
-  if (joined.startsWith("setup1/calls/") && method === "GET") {
+  if (joined.startsWith("setup1/calls/") && method === "GET" && !joined.endsWith("/monitor") && !joined.endsWith("/exit")) {
     if (!(await requireUser())) return unauthorized();
     const id = joined.split("/")[2];
     const call = await getCall(id);
@@ -166,7 +190,9 @@ async function handle(req: NextRequest, path: string[]) {
     return json({ ok: true, message: "paper monitor accepted" });
   }
   if (joined.startsWith("setup1/calls/") && joined.endsWith("/exit") && method === "POST") {
-    if (!(await requireUser())) return unauthorized();
+    const admin = await requireAdmin();
+    if (admin === null) return unauthorized();
+    if (admin === "forbidden") return forbidden();
     const id = joined.split("/")[2];
     const call = await getCall(id);
     if (call) call.status = "closed";
