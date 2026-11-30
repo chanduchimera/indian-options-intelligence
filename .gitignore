@@ -18,6 +18,8 @@ backend/*.db
 backend/dev.db
 data/tradingview_snapshots.json
 data/market_pack.json
+backend/data/tradingview_snapshots.json
+backend/data/market_pack.json
 
 # Node
 node_modules/
