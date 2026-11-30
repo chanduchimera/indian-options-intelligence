@@ -1,84 +1,137 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { AppShell } from "@/components/AppShell";
-import { api, User } from "@/lib/api";
+import Link from "next/link";
+import { RequireAuth } from "@/components/RequireAuth";
+import { setup1Api } from "@/lib/setup1";
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+function DashboardHome() {
+  const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [evalResult, setEvalResult] = useState<Record<string, unknown> | null>(null);
+
+  async function load() {
+    setError(null);
+    try {
+      setData(await setup1Api.overview("NIFTY", "fixture", "bullish_trend"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load overview");
+    }
+  }
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const me = await api.me();
-        if (!cancelled) setUser(me);
-      } catch {
-        if (!cancelled) {
-          setError("Session expired or not authenticated.");
-          router.replace("/login");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
+    load();
+  }, []);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen grid place-items-center text-mute">
-        <div className="rounded-lg border border-line bg-elevated px-6 py-4">Loading workspace…</div>
-      </div>
-    );
+  async function onEvaluate() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await setup1Api.evaluate("NIFTY", "fixture", "bullish_trend");
+      setEvalResult(res);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Evaluate failed");
+    } finally {
+      setBusy(false);
+    }
   }
 
-  if (!user) {
-    return (
-      <div className="min-h-screen grid place-items-center">
-        <div className="rounded-lg border border-danger/40 bg-danger/10 px-6 py-4 text-danger">
-          {error || "Unable to load session."}
-        </div>
-      </div>
-    );
-  }
+  const quote = (data?.quote || {}) as Record<string, unknown>;
+  const oi = (data?.oi || {}) as Record<string, unknown>;
+  const vix = (data?.vix || {}) as Record<string, unknown>;
 
   return (
-    <AppShell user={user}>
-      <section className="max-w-5xl">
-        <h2 className="text-2xl font-semibold">Welcome back</h2>
-        <p className="mt-2 text-mute">
-          Authenticated shell for NIFTY / BANK NIFTY / SENSEX intelligence. Market modules are
-          deferred past Milestone 1.
-        </p>
-
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
-          {[
-            { title: "Indices focus", body: "NIFTY 50 · BANK NIFTY · SENSEX" },
-            { title: "Trading mode", body: "Paper trading only (engine not built yet)" },
-            { title: "Broker APIs", body: "Provider interfaces stubbed — no live connection" },
-          ].map((card) => (
-            <div key={card.title} className="rounded-lg border border-line bg-panel/80 p-4">
-              <p className="text-xs uppercase tracking-[0.16em] text-mute">{card.title}</p>
-              <p className="mt-2 text-sm">{card.body}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-8 rounded-lg border border-warn/30 bg-warn/5 p-4 text-sm">
-          <p className="font-medium text-warn">Milestone 1 placeholders</p>
-          <p className="mt-1 text-mute">
-            Sidebar items marked <span className="text-warn">Soon</span> are intentionally
-            non-functional until later milestones (option chain, signals, paper trading, strategies).
+    <div className="max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold">Market Overview</h2>
+          <p className="mt-1 text-sm text-mute">
+            Setup 1 regime intelligence · data mode shown on cards · paper trading only
           </p>
         </div>
-      </section>
-    </AppShell>
+        <button
+          type="button"
+          onClick={onEvaluate}
+          disabled={busy}
+          className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-canvas disabled:opacity-60"
+        >
+          {busy ? "Evaluating…" : "Run Setup 1 evaluation"}
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</div>
+      )}
+
+      {!data ? (
+        <div className="text-mute">Loading regime overview…</div>
+      ) : (
+        <>
+          <div className="rounded-lg border border-warn/40 bg-warn/5 px-4 py-3 text-sm">
+            Data source: <span className="font-semibold text-warn">{String(data.data_source).toUpperCase()}</span>
+            {data.data_source !== "kite" && " — not a live exchange feed. Configure Kite for live quotes."}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              { label: "Regime", value: String(data.regime) },
+              { label: "Overall trend", value: String(data.overall_trend) },
+              { label: "Intraday trend", value: String(data.intraday_trend) },
+              { label: "Global sentiment", value: String(data.global_sentiment) },
+              { label: "OI", value: oi.available ? `PCR ${oi.pcr ?? "n/a"}` : "UNAVAILABLE" },
+              { label: "India VIX", value: vix.available ? String(vix.value) : "UNAVAILABLE" },
+            ].map((c) => (
+              <div key={c.label} className="rounded-lg border border-line bg-panel/80 p-4">
+                <p className="text-xs uppercase tracking-[0.16em] text-mute">{c.label}</p>
+                <p className="mt-2 text-lg font-semibold capitalize">{c.value.replaceAll("_", " ")}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-lg border border-line bg-panel/80 p-4">
+            <p className="text-xs uppercase tracking-[0.16em] text-mute">Eligible strategy</p>
+            <p className="mt-2 text-sm">
+              {(data.eligible_strategies as string[])?.length
+                ? (data.eligible_strategies as string[]).join(", ")
+                : "NO TRADE — no eligible strategy"}
+            </p>
+            <p className="mt-2 text-sm text-mute">{String(data.explanation)}</p>
+            <p className="mt-2 text-sm">
+              Last price: {quote.last_price != null ? String(quote.last_price) : "DATA UNAVAILABLE"} · exchange_ts:{" "}
+              {quote.exchange_ts ? String(quote.exchange_ts) : "n/a"}
+            </p>
+          </div>
+
+          {evalResult && (
+            <div className="rounded-lg border border-line bg-elevated p-4">
+              <p className="text-sm font-semibold">Last evaluation: {String(evalResult.decision)}</p>
+              {evalResult.decision === "NO_TRADE" && (
+                <p className="mt-2 text-sm text-warn">
+                  {String((evalResult.audit as Record<string, unknown>)?.reason || "")}
+                </p>
+              )}
+              {evalResult.decision === "CALL" && (
+                <p className="mt-2 text-sm text-ok">
+                  Call generated — see{" "}
+                  <Link href="/dashboard/calls" className="text-accent underline">
+                    Live Calls
+                  </Link>
+                </p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <RequireAuth>
+      <DashboardHome />
+    </RequireAuth>
   );
 }

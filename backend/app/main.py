@@ -10,8 +10,11 @@ from app.api.health import router as health_router
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.base import Base
+from app.db import models as _auth_models  # noqa: F401
+from app.db import setup1_models as _setup1_models  # noqa: F401
 from app.db.session import get_engine, get_session_factory
 from app.modules.auth.service import seed_admin_if_needed
+from app.modules.signals.service import ensure_strategy_config
 
 
 @asynccontextmanager
@@ -22,6 +25,7 @@ async def lifespan(_: FastAPI):
     factory = get_session_factory()
     async with factory() as session:
         await seed_admin_if_needed(session)
+        await ensure_strategy_config(session)
     yield
     await engine.dispose()
 

@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     backend_host: str = "0.0.0.0"
     backend_port: int = 8847
 
+    # Market data — Kite Connect (optional). Never scrape NSE pages.
+    market_data_mode: str = "fixture"  # fixture|mock|kite
+    kite_api_key: str | None = None
+    kite_access_token: str | None = None
+
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def strip_origins(cls, v: str) -> str:

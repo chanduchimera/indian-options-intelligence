@@ -1,3 +1,19 @@
+# Changelog
+
+## [0.2.0] — Setup 1 Market Regime Intelligence (2026-11-30)
+
+### Added
+- Regime / trend / zone / price-action engines and call generator with mandatory condition gates
+- Immutable call reason + condition audit trail; NO TRADE evaluation log; call events
+- Setup 1 APIs and dashboard screens
+- Fixture/mock market context builder; Kite mode gated on credentials
+- Fixture replay backtest harness (rule parity)
+
+### Notes
+- Paper trading only; no live orders
+- Quality score flagged as uncalibrated
+- Full historical option-contract backtest pending authorized historical data
+
 # Changelog — IndianOptionsIntelligence
 
 All notable changes to this project are documented in this file.  

@@ -128,3 +128,15 @@ After each meaningful PR in M1, flip ⬜ → 🟨 → ✅ and adjust the **Overa
 - Frontend `/login`: HTTP 200 on port 3847
 - Admin login + `/api/v1/auth/me` cookie session: ok
 - Docker Compose stack: **not executed here** (apt mirrors unreachable; install Docker Desktop on Windows)
+
+
+## Setup 1 status (2026-11-30 IST)
+
+- Assessment: `docs/SETUP1_ASSESSMENT.md`
+- Engines: trend, zones, price-action, regime, call generator + NO TRADE audit
+- Persistence: `setup1_models` (calls, events, no-trades, snapshots, strategy config, alerts)
+- API: `/api/v1/setup1/*`
+- UI: Overview + 10 Setup 1 screens under `/dashboard/*`
+- Data mode: **fixture/mock** offline; **kite** returns DATA UNAVAILABLE until credentials configured (no NSE scraping)
+- Tests: engine + auth + setup1 API — see pytest
+- Backtest: fixture replay harness reusing `evaluate_setup1` (not full historical option-contract backtest yet)
