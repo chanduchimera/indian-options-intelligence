@@ -88,14 +88,37 @@ dsh web
 
 Project-level Cursor MCP (optional copy for this repo) lives in `.mcp.json`.
 
-## Optional analysis engines (not needed for the video’s web build)
+## Analyze one app — what else do you need?
 
-| Engine | When you need it |
-| --- | --- |
-| Ghidra 12.2+ + JDK 25+ | Native binaries |
-| Hopper | Native (macOS/Linux x86_64) |
-| IDA | Native (existing licensed install) |
-| JADX headless MCP JAR | Android APKs |
+**Already enough for many apps:** Node 24, REA 7, Chrome, Cursor/DeepSeek Harness MCP. You only add an engine when the target type requires it.
+
+| Your app type | Examples | Extra to install? | Ready here? |
+| --- | --- | --- | --- |
+| JavaScript / Electron / Node app folder or `.asar` | VS Code extensions, Electron apps, local web frontends | **Nothing** — REA alone | Yes |
+| Website / web app in a browser | Public pages you are allowed to study | **Chrome** (already installed); open Chrome with remote debugging when REA asks | Yes |
+| .NET / packages / WASM (static) | Many managed packages | Usually **nothing** beyond Node/REA | Yes |
+| Native binary (`.exe`, `.dll`, ELF, Mach-O) | Desktop C/C++/Rust tools | **One of:** Ghidra 12.2+ + **JDK 25+**, Hopper, or licensed IDA | No — say which provider you want |
+| Android APK | `.apk` files | **JADX** headless MCP JAR (+ Java) | No |
+| Android on a device | live device | **adb** | No |
+
+### What to send so we can start
+
+1. **Path or URL** of the app (local folder, `.asar`, `.apk`, binary, or site).
+2. **What you want explained** (e.g. “what happens on login”, “how export works”, “where settings are saved”).
+3. Confirmation you **own it or are authorized** to analyze it.
+
+Then ask your agent (Cursor or DeepSeek Harness):
+
+> Use REA to inspect `/absolute/path/to/app`. Explain the main functionality and control flow with file/line evidence. Summarize loading, success, and error paths.
+
+### Optional analysis engines
+
+| Engine | When you need it | Notes |
+| --- | --- | --- |
+| Ghidra 12.2+ + JDK 25+ | Native binaries | Free; JDK here is currently 21 — need 25+ for REA’s Ghidra path |
+| Hopper | Native (macOS / Linux x86_64) | Commercial; demo limits apply |
+| IDA | Native | Needs your existing licensed install + MCP registration |
+| JADX headless MCP JAR | Android APKs | Set `REA_JADX_MCP_JAR` after download |
 
 See [REA get-started → Analyze another kind of software](https://morluto.github.io/rea/get-started/).
 
