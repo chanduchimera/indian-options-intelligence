@@ -62,7 +62,7 @@ function TradingViewPage() {
     setError(null);
     try {
       const res = await api<Record<string, unknown>>(
-        `/api/v1/setup1/evaluate?instrument=${instrument}&mode=tradingview`
+        `/api/v1/setup1/evaluate?instrument=${instrument}&mode=live&scenario=bullish_trend`
       , { method: "POST" });
       setEvalResult(res);
     } catch (err) {

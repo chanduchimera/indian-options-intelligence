@@ -53,9 +53,9 @@ class Settings(BaseSettings):
     backend_host: str = "0.0.0.0"
     backend_port: int = 8847
 
-    # Market data — temporary TradingView check (widgets + webhook/manual snapshot).
+    # Market data — live paper pack (OI/VIX) + optional TradingView price check.
     # Never scrape TradingView or NSE. Kite remains optional later.
-    market_data_mode: str = "tradingview"  # tradingview|fixture|mock|kite
+    market_data_mode: str = "live"  # live|tradingview|fixture|mock|kite
     tradingview_webhook_token: str | None = None
     kite_api_key: str | None = None
     kite_access_token: str | None = None

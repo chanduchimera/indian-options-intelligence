@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.3] — Live paper call generation (2026-11-30)
+
+### Added
+- Paper **market pack** (OI, India VIX, scenario, chain flag) with API + editable OI/VIX screen
+- `mode=live` default: call-ready context so Setup 1 generates CE/PE calls end-to-end
+- Overview + Live Calls **Generate call** flow with instrument/scenario controls
+
+### Changed
+- TradingView widgets remain optional price check; OI/VIX no longer block calls in live paper mode
+- Fixture bullish/bearish contexts stamped with engulfing PA + zone confluence for reliable CALL parity
+
 ## [0.2.2] — TradingView temporary market check (2026-11-30)
 
 ### Changed

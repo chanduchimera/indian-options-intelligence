@@ -1,22 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { RequireAuth } from "@/components/RequireAuth";
-import { setup1Api } from "@/lib/setup1";
+import { INSTRUMENTS, SCENARIOS, setup1Api } from "@/lib/setup1";
 
 function CallsView() {
   const [calls, setCalls] = useState<Record<string, unknown>[]>([]);
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [instrument, setInstrument] = useState("NIFTY");
+  const [scenario, setScenario] = useState("bullish_trend");
+  const [flash, setFlash] = useState<string | null>(null);
+
+  async function refresh() {
+    setCalls(await setup1Api.calls());
+  }
 
   useEffect(() => {
-    (async () => {
-      try {
-        setCalls(await setup1Api.calls());
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load calls");
-      }
-    })();
+    refresh().catch((e) => setError(e instanceof Error ? e.message : "Failed to load calls"));
   }, []);
 
   async function openDetail(id: string) {
@@ -27,15 +30,85 @@ function CallsView() {
     }
   }
 
+  async function onGenerate() {
+    setBusy(true);
+    setError(null);
+    setFlash(null);
+    try {
+      await setup1Api.updateMarketPack(instrument, { scenario });
+      const res = await setup1Api.evaluate(instrument, "live", scenario);
+      if (res.decision === "CALL") {
+        const call = (res.call || {}) as Record<string, unknown>;
+        setFlash(`Generated ${String(call.call_id)} · ${String(call.side)}`);
+        await refresh();
+        if (call.call_id) await openDetail(String(call.call_id));
+      } else {
+        setFlash(String((res.audit as Record<string, unknown>)?.reason || "NO TRADE"));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Generate failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="max-w-6xl space-y-6">
-      <h2 className="text-2xl font-semibold">Live Trading Calls</h2>
-      <p className="text-sm text-mute">
-        Each card includes IST generation time, reason summary, and expandable condition evidence. Original reasons
-        are immutable.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-2xl font-semibold">Live Trading Calls</h2>
+          <p className="text-sm text-mute">
+            Setup 1 regime engine · immutable reason + condition audit · paper trading only
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onGenerate}
+          disabled={busy}
+          className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-canvas disabled:opacity-60"
+        >
+          {busy ? "Generating…" : "Generate call"}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {INSTRUMENTS.map((sym) => (
+          <button
+            key={sym}
+            type="button"
+            onClick={() => setInstrument(sym)}
+            className={`rounded-md px-3 py-2 text-sm ${
+              instrument === sym ? "bg-accent text-canvas font-semibold" : "border border-line bg-panel"
+            }`}
+          >
+            {sym}
+          </button>
+        ))}
+        {SCENARIOS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => setScenario(s.id)}
+            className={`rounded-md px-3 py-2 text-sm ${
+              scenario === s.id ? "border border-accent text-accent" : "border border-line bg-panel text-mute"
+            }`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
       {error && <div className="text-sm text-danger">{error}</div>}
-      {!calls.length && <p className="text-mute">No calls yet — run an evaluation from Overview.</p>}
+      {flash && <div className="rounded-md border border-line bg-elevated px-3 py-2 text-sm">{flash}</div>}
+      {!calls.length && (
+        <p className="text-mute">
+          No calls yet — generate one here or from{" "}
+          <Link href="/dashboard" className="text-accent underline">
+            Overview
+          </Link>
+          .
+        </p>
+      )}
       <div className="grid gap-4">
         {calls.map((c) => {
           const ts = (c.timestamps || {}) as Record<string, unknown>;

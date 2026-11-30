@@ -28,6 +28,7 @@ from app.db.base import Base
 class DataSourceKind(str, enum.Enum):
     mock = "mock"
     fixture = "fixture"
+    live = "live"
     tradingview = "tradingview"
     kite = "kite"
     secondary = "secondary"

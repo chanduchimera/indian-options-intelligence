@@ -164,12 +164,12 @@ def evaluate_setup1(
 
     # Risk/reward placeholder computed only when we have entry/stop/target later
     # Data source quality
-    if ctx.data_source in {"mock", "fixture", "tradingview", "unavailable"}:
+    if ctx.data_source in {"mock", "fixture", "live", "tradingview", "unavailable"}:
         conditions.append(
             ConditionRecord(
                 "data_source",
                 ConditionResult.warning if ctx.data_source != "unavailable" else ConditionResult.unavailable,
-                f"operating on {ctx.data_source} data — temporary/check feed, not licensed broker stream",
+                f"operating on {ctx.data_source} paper/check feed — not a licensed broker stream",
                 mandatory=ctx.data_source == "unavailable",
             )
         )

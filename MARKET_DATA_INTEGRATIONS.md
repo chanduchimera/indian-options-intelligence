@@ -5,19 +5,18 @@
 
 Focus underlyings: **NIFTY 50** (`NIFTY`), **BANK NIFTY** (`BANKNIFTY`), **SENSEX** (`SENSEX`).
 
-### Temporary check (current default): TradingView
+### Live paper call generation (current default)
 
 | Piece | Behavior |
 | --- | --- |
-| UI | Official TradingView advanced-chart embed (`TradingViewChart`) — visual only |
-| Intake | Manual snapshot POST or TradingView alert webhook → `data/tradingview_snapshots.json` |
-| Evaluate | `mode=tradingview` builds context from latest snapshot; candles are synthesized around TV last price |
-| Gaps | OI / India VIX / option chain are **not** provided by widgets → Setup 1 correctly leans **NO TRADE** |
+| Default mode | `live` — Setup 1 generates CE/PE calls from paper market pack + call-ready candles |
+| OI / India VIX | Editable paper pack (`/api/v1/market-pack`, Dashboard → OI & India VIX) |
+| Price overlay | Optional TradingView snapshot/widget; pack last_price used when no TV snapshot |
+| Chain | Paper ATM premium for directional CE/PE (labeled); credit spreads still need real credits |
 | Forbidden | Scraping TradingView pages or NSE HTML |
 | Later | Zerodha Kite Connect when API key + access token are configured (`mode=kite`) |
 
-Env: `MARKET_DATA_MODE=tradingview`, optional `TRADINGVIEW_WEBHOOK_TOKEN`.  
-Webhook note: TradingView cloud alerts only POST to public HTTPS on ports 80/443 — use a tunnel for local alert delivery.
+Env: `MARKET_DATA_MODE=live`, optional `TRADINGVIEW_WEBHOOK_TOKEN`.
 
 ---
 

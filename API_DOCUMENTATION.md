@@ -244,20 +244,19 @@ Calling unimplemented routers should yield **404** (not mounted) or **501**.
 
 ---
 
-## 9. TradingView temporary check
+## 9. Live paper call generation
 
-Default Setup 1 `mode` is `tradingview`. No scraping.
+Default Setup 1 `mode` is `live`. No scraping.
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/api/v1/tradingview/symbols` | no | Supported symbols + notes |
-| GET | `/api/v1/tradingview/snapshots` | yes | Latest stored snapshots |
-| POST | `/api/v1/tradingview/snapshots` | yes | Manual last-price snapshot from chart |
-| POST | `/api/v1/tradingview/webhook` | optional `X-IOI-Token` | TradingView alert intake |
-| GET/POST | `/api/v1/setup1/overview` / `evaluate?mode=tradingview` | yes | Regime/call evaluation from snapshot |
+| GET | `/api/v1/market-pack` | yes | Paper OI / VIX / scenario packs |
+| PATCH | `/api/v1/market-pack/{instrument}` | yes | Update pack values used by call engine |
+| POST | `/api/v1/setup1/evaluate?mode=live` | yes | Generate Setup 1 call (or NO TRADE with audit) |
+| GET | `/api/v1/setup1/calls` | yes | List generated calls |
+| GET/POST | `/api/v1/tradingview/*` | mixed | Optional TradingView price widgets / snapshots / webhook |
 
-Webhook body example: `{ "instrument": "NIFTY", "symbol": "NSE:NIFTY", "last_price": 24150.25, "exchange_ts": "..." }`.  
-TradingView cloud webhooks require public HTTPS on ports 80/443.
+Paper OI/VIX power mandatory Setup 1 gates until a licensed broker feed is connected.
 
 ---
 

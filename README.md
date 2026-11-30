@@ -1,6 +1,6 @@
 # IndianOptionsIntelligence
 
-Modular monolith for **Indian index options intelligence** — focused on **NIFTY 50**, **BANK NIFTY**, and **SENSEX**. Auth shell, Setup 1 regime/call engine, paper monitoring, and a **TradingView temporary market check** (official widgets + snapshot/webhook intake). Paper trading only — **no live order placement**. Default data mode is TradingView (not Kite); OI/VIX are not supplied by TV widgets so many evaluations correctly choose **NO TRADE**.
+Modular monolith for **Indian index options intelligence** — focused on **NIFTY 50**, **BANK NIFTY**, and **SENSEX**. Auth shell, Setup 1 regime/call engine, and **live paper call generation** (OI/VIX market pack + optional TradingView price). Paper trading only — **no live order placement**. Open the dashboard, pick an instrument, press **Generate call**.
 
 | Layer | Stack | Port |
 | --- | --- | --- |

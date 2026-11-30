@@ -29,7 +29,7 @@ async def market_overview(
     user: CurrentUser,
     db: DbSession,
     instrument: str = Query("NIFTY"),
-    mode: str = Query("tradingview", description="tradingview|fixture|mock|kite"),
+    mode: str = Query("live", description="live|tradingview|fixture|mock|kite"),
     scenario: str = Query("bullish_trend"),
 ) -> dict:
     _ = user
@@ -41,7 +41,7 @@ async def evaluate(
     user: CurrentUser,
     db: DbSession,
     instrument: str = Query("NIFTY"),
-    mode: str = Query("tradingview"),
+    mode: str = Query("live"),
     scenario: str = Query("bullish_trend"),
 ) -> dict:
     _ = user
@@ -138,9 +138,12 @@ async def data_health(user: CurrentUser, db: DbSession) -> dict:
             for r in rows
         ],
         "policy": {
-            "temporary_check": "tradingview_widgets_plus_snapshots",
+            "default_mode": "live_paper_market_pack",
+            "call_generation": "setup1_regime_options",
+            "oi_vix_source": "paper_market_pack_until_broker_feed",
+            "temporary_price_check": "tradingview_widgets_plus_snapshots",
             "preferred_broker_later": "zerodha_kite_connect_when_configured",
-            "offline_modes": ["tradingview", "fixture", "mock"],
+            "offline_modes": ["live", "tradingview", "fixture", "mock"],
             "nse_scraping": "forbidden",
             "tradingview_scraping": "forbidden",
         },

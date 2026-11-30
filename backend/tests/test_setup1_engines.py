@@ -11,15 +11,14 @@ def test_bullish_fixture_can_generate_or_explain():
     ctx = build_fixture_context("NIFTY", scenario="bullish_trend")
     assert ctx.data_source == "fixture"
     proposal, audit = evaluate_setup1(ctx, DEFAULT_PARAMS)
-    # Either CALL with full audit or NO_TRADE with explicit reason — never silent
-    assert audit["decision"] in {"CALL", "NO_TRADE"}
+    assert audit["decision"] == "CALL"
     assert "conditions" in audit
-    if proposal:
-        assert proposal.side == CallSide.buy_ce
-        assert proposal.reason_detail
-        assert proposal.exchange_ts is not None
-        assert any(c.name == "overall_trend" for c in proposal.conditions)
-        assert proposal.data_sources["data_source"] == "fixture"
+    assert proposal is not None
+    assert proposal.side == CallSide.buy_ce
+    assert proposal.reason_detail
+    assert proposal.exchange_ts is not None
+    assert any(c.name == "overall_trend" for c in proposal.conditions)
+    assert proposal.data_sources["data_source"] == "fixture"
 
 
 def test_missing_oi_forces_no_trade_when_required():

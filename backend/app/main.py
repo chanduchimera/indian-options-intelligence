@@ -14,6 +14,7 @@ from app.db import models as _auth_models  # noqa: F401
 from app.db import setup1_models as _setup1_models  # noqa: F401
 from app.db.session import get_engine, get_session_factory
 from app.modules.auth.service import seed_admin_if_needed
+from app.modules.market_data.market_pack import ensure_seeded
 from app.modules.signals.service import ensure_strategy_config
 
 
@@ -22,6 +23,7 @@ async def lifespan(_: FastAPI):
     engine = get_engine()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    ensure_seeded()
     factory = get_session_factory()
     async with factory() as session:
         await seed_admin_if_needed(session)

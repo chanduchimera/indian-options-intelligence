@@ -23,6 +23,7 @@ from app.db.setup1_models import (
 )
 from app.modules.market_data.context_builder import (
     build_fixture_context,
+    build_live_paper_context,
     build_tradingview_context,
     empty_unavailable_context,
 )
@@ -64,12 +65,14 @@ def resolve_context(instrument: str, mode: str, scenario: str) -> MarketContext:
     mode = mode.lower()
     if mode in {"fixture", "mock"}:
         return build_fixture_context(instrument, scenario=scenario)  # type: ignore[arg-type]
-    if mode in {"tradingview", "tv"}:
-        # Temporary check path: TradingView snapshot/webhook + official widgets in UI.
+    if mode in {"live", "paper", "tradingview", "tv"}:
+        # Website default: paper market pack (OI/VIX/chain) + optional TradingView price.
         # Do not scrape TradingView or NSE pages.
-        return build_tradingview_context(instrument)
+        if mode in {"tradingview", "tv"}:
+            return build_tradingview_context(instrument)
+        return build_live_paper_context(instrument, scenario=scenario or None)
     if mode == "kite":
-        # Optional later; prefer TradingView for temporary checks.
+        # Optional later when API credentials are configured.
         return empty_unavailable_context(instrument)
     return empty_unavailable_context(instrument)
 
@@ -78,7 +81,7 @@ async def run_evaluation(
     db: AsyncSession,
     *,
     instrument: str,
-    mode: str = "tradingview",
+    mode: str = "live",
     scenario: str = "bullish_trend",
 ) -> dict:
     await ensure_strategy_config(db)

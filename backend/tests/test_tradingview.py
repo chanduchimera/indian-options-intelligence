@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.modules.market_data.context_builder import build_tradingview_context
+from app.modules.market_data import market_pack as pack_mod
 from app.modules.market_data import tradingview_store as tv_store
 from app.modules.market_data.tradingview_store import (
     TradingViewSnapshot,
@@ -15,9 +16,9 @@ from app.modules.market_data.tradingview_store import (
 
 
 @pytest.fixture(autouse=True)
-def _isolate_tv_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    path = tmp_path / "tradingview_snapshots.json"
-    monkeypatch.setattr(tv_store, "STORE_PATH", path)
+def _isolate_stores(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tv_store, "STORE_PATH", tmp_path / "tradingview_snapshots.json")
+    monkeypatch.setattr(pack_mod, "STORE_PATH", tmp_path / "market_pack.json")
 
 
 def test_parse_and_build_context_from_snapshot() -> None:
@@ -31,17 +32,18 @@ def test_parse_and_build_context_from_snapshot() -> None:
     )
     save_snapshot(snap)
     ctx = build_tradingview_context("NIFTY")
-    assert ctx.data_source == "tradingview"
+    assert ctx.data_source == "live"
     assert ctx.quote.last_price == 24150.25
-    assert ctx.oi.available is False
-    assert ctx.vix.available is False
+    assert ctx.oi.available is True
+    assert ctx.vix.available is True
     assert ctx.candles_by_tf["5m"][-1].close == 24150.25
 
 
-def test_missing_snapshot_stays_tradingview_labeled() -> None:
+def test_missing_snapshot_uses_market_pack_price() -> None:
     ctx = build_tradingview_context("BANKNIFTY")
-    assert ctx.data_source == "tradingview"
-    assert "TRADINGVIEW_NO_SNAPSHOT" in (ctx.quote.quality_notes or [])
+    assert ctx.data_source == "live"
+    assert ctx.quote.last_price is not None
+    assert ctx.oi.available is True
 
 
 @pytest.mark.asyncio
@@ -69,12 +71,16 @@ async def test_snapshot_and_evaluate_api(client: AsyncClient) -> None:
     assert listed.status_code == 200
     assert any(s["instrument"] == "NIFTY" for s in listed.json()["snapshots"])
 
-    # Without OI/VIX, Setup 1 should prefer NO TRADE rather than inventing a call.
-    ev = await client.post("/api/v1/setup1/evaluate?instrument=NIFTY&mode=tradingview")
+    await client.patch(
+        "/api/v1/market-pack/NIFTY",
+        json={"scenario": "bullish_trend", "vix": 13.5, "option_chain_available": True},
+    )
+    ev = await client.post("/api/v1/setup1/evaluate?instrument=NIFTY&mode=live&scenario=bullish_trend")
     assert ev.status_code == 200, ev.text
     body = ev.json()
-    assert body["data_source"] == "tradingview"
-    assert body["decision"] == "NO_TRADE"
+    assert body["data_source"] == "live"
+    assert body["decision"] == "CALL", body.get("audit")
+    assert body["call"]["call_id"]
 
 
 @pytest.mark.asyncio
