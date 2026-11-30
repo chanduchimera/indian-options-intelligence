@@ -30,8 +30,21 @@ export const setup1Api = {
       { method: "POST" }
     ),
   calls: () => request<Record<string, unknown>[]>("/api/v1/setup1/calls"),
+  activeCalls: () => request<Record<string, unknown>[]>("/api/v1/setup1/calls/active"),
   call: (id: string) => request<Record<string, unknown>>(`/api/v1/setup1/calls/${id}`),
+  monitor: (id: string, premium: string) =>
+    request<Record<string, unknown>>(`/api/v1/setup1/calls/${id}/monitor`, {
+      method: "POST",
+      body: JSON.stringify({ premium, source: "fixture" }),
+    }),
+  exit: (id: string, premium: string, reason = "Manual paper exit") =>
+    request<Record<string, unknown>>(`/api/v1/setup1/calls/${id}/exit`, {
+      method: "POST",
+      body: JSON.stringify({ premium, reason }),
+    }),
   noTrades: () => request<Record<string, unknown>[]>("/api/v1/setup1/no-trades"),
+  alerts: () => request<Record<string, unknown>[]>("/api/v1/setup1/alerts"),
   strategy: () => request<Record<string, unknown>>("/api/v1/setup1/strategy"),
   dataHealth: () => request<Record<string, unknown>>("/api/v1/setup1/data-health"),
+  backtestReport: () => request<Record<string, unknown>>("/api/v1/setup1/backtest/fixture-report"),
 };

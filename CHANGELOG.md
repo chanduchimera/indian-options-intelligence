@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.1] — Paper monitor & fixture backtest (2026-11-30)
+
+### Added
+- Paper trading monitor engine and APIs (fill, trail, target/stop, manual exit)
+- Append-only call event audit; original reason remains immutable
+- Active calls + alerts endpoints
+- Fixture backtest report with rule-parity statement
+- Monitoring dashboard controls for paper marks
+
+
 ## [0.2.0] — Setup 1 Market Regime Intelligence (2026-11-30)
 
 ### Added

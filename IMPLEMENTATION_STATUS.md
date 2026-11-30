@@ -140,3 +140,12 @@ After each meaningful PR in M1, flip ⬜ → 🟨 → ✅ and adjust the **Overa
 - Data mode: **fixture/mock** offline; **kite** returns DATA UNAVAILABLE until credentials configured (no NSE scraping)
 - Tests: engine + auth + setup1 API — see pytest
 - Backtest: fixture replay harness reusing `evaluate_setup1` (not full historical option-contract backtest yet)
+
+
+## Setup 1 continuation — paper monitor + fixture backtest (2026-11-30 IST)
+
+- Paper fill / trailing stop / target / stop / manual exit with append-only `call_events`
+- APIs: `POST /setup1/calls/{id}/monitor`, `/exit`, `GET /calls/active`, `/alerts`, `/backtest/fixture-report`
+- Monitoring UI wired for paper marks
+- Fixture backtest report reuses `evaluate_setup1` + `decide_paper_actions` (rule parity)
+- Live Kite still pending credentials
