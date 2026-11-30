@@ -40,7 +40,7 @@ REDIS_URL=redis://redis:6379/0
 CORS_ORIGINS=http://localhost:3847
 ACCESS_TOKEN_MINUTES=15
 REFRESH_TOKEN_DAYS=14
-SEED_ADMIN_EMAIL=admin@localhost.local
+SEED_ADMIN_EMAIL=admin@example.com
 SEED_ADMIN_PASSWORD=ChangeMeAdmin!234
 ```
 

@@ -38,7 +38,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - FastAPI backend on port **8847** with health and readiness endpoints.
 - Authentication: register, login, logout, refresh; JWT **access + refresh** in httpOnly cookies.
 - Roles **admin** / **user**; tables for users, roles, sessions, preferences, audit logs.
-- Default local admin seed: `admin@localhost.local` / `ChangeMeAdmin!234` (development only).
+- Default local admin seed: `admin@example.com` / `ChangeMeAdmin!234` (development only).
 - Admin shell APIs: user list/update, session revoke, audit query, system summary.
 - Dashboard shell in Next.js (authenticated) + admin UI shell.
 - Provider **interface stubs**: `MarketDataProvider`, `OptionChainProvider`, `HistoricalDataProvider`, `InstrumentMasterProvider`, broker façade stub.

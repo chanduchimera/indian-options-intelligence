@@ -48,7 +48,7 @@ See `docs/SETUP_REPORT.md` and [DEPLOYMENT.md](./DEPLOYMENT.md) §6.
 | | |
 | --- | --- |
 | **Severity** | Low (local) / Critical if used in shared hosting |
-| **Symptom** | Documented seed `admin@localhost.local` / `ChangeMeAdmin!234`. |
+| **Symptom** | Documented seed `admin@example.com` / `ChangeMeAdmin!234`. |
 | **Impact** | Anyone with docs knowledge can log in if the seed is left unchanged on a reachable host. |
 | **Workaround** | Change password immediately on non-private machines; disable seed when `ENVIRONMENT=production`. |
 | **Status** | Accepted for local DX — enforce in seed script |

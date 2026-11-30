@@ -91,7 +91,7 @@ Create a user with role `user`.
 
 ```json
 {
-  "email": "admin@localhost.local",
+  "email": "admin@example.com",
   "password": "ChangeMeAdmin!234"
 }
 ```
@@ -123,7 +123,7 @@ Requires access cookie.
 ```json
 {
   "id": "uuid",
-  "email": "admin@localhost.local",
+  "email": "admin@example.com",
   "full_name": "Local Admin",
   "role": "admin",
   "is_active": true
@@ -248,7 +248,7 @@ Calling unimplemented routers should yield **404** (not mounted) or **501**.
 
 ```bash
 curl -i -c cookies.txt -H "Content-Type: application/json" \
-  -d '{"email":"admin@localhost.local","password":"ChangeMeAdmin!234"}' \
+  -d '{"email":"admin@example.com","password":"ChangeMeAdmin!234"}' \
   http://localhost:8847/api/v1/auth/login
 
 curl -b cookies.txt http://localhost:8847/api/v1/auth/me

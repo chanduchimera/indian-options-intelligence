@@ -60,7 +60,7 @@ users 1───* audit_logs                 (nullable actor for system events)
 | `updated_at` | TIMESTAMPTZ | |
 
 **Default local admin (dev seed only):**  
-`admin@localhost.local` / `ChangeMeAdmin!234` — must be changed outside local sandbox.
+`admin@example.com` / `ChangeMeAdmin!234` — must be changed outside local sandbox.
 
 ### 3.3 `sessions`
 

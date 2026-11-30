@@ -41,7 +41,7 @@ Legend: ✅ done · 🟨 in progress · ⬜ not started · ➖ deferred (future 
 | JWT access + refresh httpOnly cookies | ⬜ | |
 | Refresh rotation + session revoke | ⬜ | |
 | `GET /api/v1/auth/me` | ⬜ | |
-| Default admin seed `admin@localhost.local` | ⬜ | Password `ChangeMeAdmin!234` (dev only) |
+| Default admin seed `admin@example.com` | ⬜ | Password `ChangeMeAdmin!234` (dev only) |
 | User preferences GET/PATCH | ⬜ | |
 
 ### 1.4 Admin & audit
@@ -119,3 +119,12 @@ M1 stubs only for modules **2, 3, 4, 7** (market, broker, instruments, option-ch
 ## 4. How to update this file
 
 After each meaningful PR in M1, flip ⬜ → 🟨 → ✅ and adjust the **Overall M1** line at the top. When M1 exit criteria in [IMPLEMENTATION_ROADMAP.md](./IMPLEMENTATION_ROADMAP.md) are met, set **Overall M1: complete** and open M2 checklist section.
+
+
+## Agent verification (2026-11-30 IST)
+
+- `pytest` backend auth suite: **6 passed**
+- Backend `/health`: ok (SQLite fallback; Redis disabled — Docker unavailable on agent)
+- Frontend `/login`: HTTP 200 on port 3847
+- Admin login + `/api/v1/auth/me` cookie session: ok
+- Docker Compose stack: **not executed here** (apt mirrors unreachable; install Docker Desktop on Windows)

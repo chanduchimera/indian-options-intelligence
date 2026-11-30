@@ -120,7 +120,7 @@ Architecture Decision Records (ADRs) in lightweight form. Decisions are binding 
 | --- | --- |
 | **Status** | Accepted |
 | **Context** | Need a predictable local login for smoke tests. |
-| **Decision** | Seed `admin@localhost.local` / `ChangeMeAdmin!234` in development only. |
+| **Decision** | Seed `admin@example.com` / `ChangeMeAdmin!234` in development only. |
 | **Consequences** | Production seed must refuse or require override; document in SECURITY.md. |
 
 ---

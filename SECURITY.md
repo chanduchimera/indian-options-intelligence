@@ -33,7 +33,7 @@ Out of scope for M1: DDoS mitigation, WAF, HSM, formal compliance certifications
 
 **Default local admin (development seed only):**
 
-- Email: `admin@localhost.local`  
+- Email: `admin@example.com`  
 - Password: `ChangeMeAdmin!234`  
 
 Do **not** use this password on any shared, staging, or production deployment. Seed scripts should refuse to create this account when `ENVIRONMENT=production`.

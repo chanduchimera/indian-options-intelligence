@@ -11,7 +11,7 @@ Modular monolith for **Indian index options intelligence** — focused on **NIFT
 
 **Target DX:** Windows + Docker Desktop + Cursor Pro, with PowerShell scripts under `scripts/`.
 
-**Default local admin (dev only):** `admin@localhost.local` / `ChangeMeAdmin!234`
+**Default local admin (dev only):** `admin@example.com` / `ChangeMeAdmin!234`
 
 ---
 

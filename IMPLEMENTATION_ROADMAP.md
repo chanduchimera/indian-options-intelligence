@@ -24,7 +24,7 @@ Roadmap is organized by **milestones and technical dependencies**, not calendar 
 - Alembic migrations (Postgres); SQLite create path for agent  
 - Auth: register, login, logout, refresh, me  
 - JWT access + refresh httpOnly cookies  
-- Roles `admin` / `user`; seed `admin@localhost.local`  
+- Roles `admin` / `user`; seed `admin@example.com`  
 - Admin APIs: list users, patch user, revoke sessions, audit query, system summary  
 - Health + readiness  
 - Provider Protocols + stub implementations (market, chain, historical, instruments, broker)  
