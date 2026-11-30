@@ -1,0 +1,68 @@
+# Changelog — IndianOptionsIntelligence
+
+All notable changes to this project are documented in this file.  
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows SemVer for tagged releases.
+
+---
+
+## [Unreleased]
+
+### Added
+
+- Root documentation set for modular monolith architecture, schema, API, market-data protocols, strategy engine design, security, deployment, roadmap, status, ADRs, known issues, and README.
+- Module directory scaffold under `backend/app/modules/` for all twenty bounded contexts.
+- Next.js 15 frontend workspace (`frontend/`) targeting port 3847.
+- `docs/SETUP_REPORT.md` notes for agent VM apt/Docker limitations and SQLite fallback.
+
+### Changed
+
+- N/A
+
+### Fixed
+
+- N/A
+
+### Security
+
+- Documented JWT httpOnly cookie plan and default admin seed warnings.
+- Frontend Next.js dependency band set to ^15.5.7 (patched 15.x line)—re-verify on lockfile updates.
+
+---
+
+## [0.1.0] — Milestone 1 (Auth & platform shell)
+
+> **Release target.** Items below describe the Milestone 1 deliverable set. Check [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) for what is already merged vs still in progress.
+
+### Added
+
+- FastAPI backend on port **8847** with health and readiness endpoints.
+- Authentication: register, login, logout, refresh; JWT **access + refresh** in httpOnly cookies.
+- Roles **admin** / **user**; tables for users, roles, sessions, preferences, audit logs.
+- Default local admin seed: `admin@localhost.local` / `ChangeMeAdmin!234` (development only).
+- Admin shell APIs: user list/update, session revoke, audit query, system summary.
+- Dashboard shell in Next.js (authenticated) + admin UI shell.
+- Provider **interface stubs**: `MarketDataProvider`, `OptionChainProvider`, `HistoricalDataProvider`, `InstrumentMasterProvider`, broker façade stub.
+- Focus underlying constants: NIFTY 50, BANK NIFTY, SENSEX.
+- Docker Compose stack: PostgreSQL 16, Redis 7, backend, frontend.
+- PowerShell scripts: `setup-dev.ps1`, `start-dev.ps1`, `stop-dev.ps1`, `health-check.ps1`.
+- Agent verification path: SQLite + DB-session fallback when Compose/Docker unavailable.
+
+### Out of scope for 0.1.0
+
+- Live order execution  
+- Paper trading runtime  
+- Real broker/market HTTP adapters  
+- Strategy engine runtime, signals, backtesting  
+
+---
+
+## Versioning notes
+
+| Version | Milestone |
+| --- | --- |
+| 0.1.x | Auth & platform shell |
+| 0.2.x | Instrument master + market ingestion (planned) |
+| 0.3.x+ | Chain/volatility → strategies → paper → gated live |
+
+[Unreleased]: https://github.com/local/IndianOptionsIntelligence/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/local/IndianOptionsIntelligence/releases/tag/v0.1.0
