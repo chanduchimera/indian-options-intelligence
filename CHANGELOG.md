@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0-phase1] — Intraday signal engine Phase 1 audit (2026-12-01)
+
+### Added
+- `docs/PHASE1_ARCHITECTURE_AND_DATA_AVAILABILITY.md` — project audit, data gaps, architecture
+- `backups/phase1_20261201/` — snapshot of strategy/signals/PA/backtest/frontend server modules
+
+### Notes
+- No strategy overwrite; no paid data purchased; Phase 2 gated on approval
+
 ## [0.2.3] — Live paper call generation (2026-11-30)
 
 ### Added
