@@ -2,20 +2,23 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { RequireAuth } from "@/components/RequireAuth";
+import { InstrumentTabs, PaperBanner, StatCard } from "@/components/StatCard";
 import { INSTRUMENTS, setup1Api } from "@/lib/setup1";
 
 function View() {
   const [instrument, setInstrument] = useState("NIFTY");
   const [pack, setPack] = useState<Record<string, unknown> | null>(null);
+  const [overview, setOverview] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function load(sym = instrument) {
     setError(null);
-    const data = await setup1Api.marketPacks();
-    const found = (data.packs || []).find((p) => String(p.instrument) === sym) || null;
+    const [packs, ov] = await Promise.all([setup1Api.marketPacks(), setup1Api.overview(sym)]);
+    const found = (packs.packs || []).find((p) => String(p.instrument) === sym) || null;
     setPack(found);
+    setOverview(ov);
   }
 
   useEffect(() => {
@@ -41,9 +44,10 @@ function View() {
         scenario: String(pack.scenario || "bullish_trend"),
       });
       setPack(res.pack);
-      setOk("Market pack saved — Generate call on Overview will use these OI/VIX values.");
+      setOk("Saved. Overview and call generation will use these OI/VIX values.");
+      setOverview(await setup1Api.overview(instrument));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Save failed");
+      setError(err instanceof Error ? err.message : "Save failed (admin role required)");
     } finally {
       setBusy(false);
     }
@@ -65,36 +69,40 @@ function View() {
     );
   }
 
+  const oi = (overview?.oi || {}) as Record<string, unknown>;
+  const vix = (overview?.vix || {}) as Record<string, unknown>;
+
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="max-w-5xl space-y-6">
       <div>
         <h2 className="text-2xl font-semibold">OI & India VIX</h2>
         <p className="mt-1 text-sm text-mute">
-          Paper market pack used by Setup 1 until a licensed broker feed is connected. Edit values, then generate
-          calls from Overview.
+          Open interest confirmation and India VIX filter for Setup 1. Editable paper pack until a broker feed is connected.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {INSTRUMENTS.map((sym) => (
-          <button
-            key={sym}
-            type="button"
-            onClick={() => setInstrument(sym)}
-            className={`rounded-md px-3 py-2 text-sm ${
-              instrument === sym ? "bg-accent text-canvas font-semibold" : "border border-line bg-panel"
-            }`}
-          >
-            {sym}
-          </button>
-        ))}
-      </div>
+      <InstrumentTabs value={instrument} onChange={setInstrument} options={[...INSTRUMENTS]} />
+      <PaperBanner text="Paper pack values — labeled clearly, not exchange-licensed live chain data." />
 
       {error && <p className="text-sm text-danger">{error}</p>}
       {ok && <p className="text-sm text-ok">{ok}</p>}
 
+      {overview && (
+        <div className="grid gap-4 md:grid-cols-4">
+          <StatCard label="Call OI" value={Number(oi.call_oi || 0).toLocaleString()} />
+          <StatCard label="Put OI" value={Number(oi.put_oi || 0).toLocaleString()} />
+          <StatCard label="PCR" value={String(oi.pcr ?? "—")} hint={oi.available ? "Available" : "Unavailable"} />
+          <StatCard
+            label="India VIX"
+            value={String(vix.value ?? "—")}
+            hint={`${vix.pct_change ?? 0}% · ${String(vix.regime || "")}`}
+          />
+        </div>
+      )}
+
       {pack && (
         <form onSubmit={onSave} className="grid gap-3 rounded-lg border border-line bg-panel/80 p-4 md:grid-cols-2">
+          <p className="md:col-span-2 text-sm font-medium">Edit paper pack (admin)</p>
           {field("last_price", "Last price", "0.05")}
           {field("call_oi", "Call OI", "1000")}
           {field("put_oi", "Put OI", "1000")}
@@ -118,7 +126,7 @@ function View() {
               checked={Boolean(pack.option_chain_available)}
               onChange={(e) => setPack((p) => ({ ...(p || {}), option_chain_available: e.target.checked }))}
             />
-            Paper option chain available (required for CE/PE call generation)
+            Paper option chain available
           </label>
           <div className="md:col-span-2">
             <button
@@ -128,9 +136,6 @@ function View() {
             >
               {busy ? "Saving…" : "Save market pack"}
             </button>
-            {pack.pcr != null && (
-              <span className="ml-3 text-sm text-mute">PCR {String(pack.pcr)}</span>
-            )}
           </div>
         </form>
       )}

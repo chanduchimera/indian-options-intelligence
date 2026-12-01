@@ -56,12 +56,10 @@ async function handle(req: NextRequest, path: string[]) {
   const joined = path.join("/");
   const url = new URL(req.url);
   const method = req.method.toUpperCase();
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-
   // Auth
   if (joined === "auth/login" && method === "POST") {
     const body = await req.json();
-    const result = await login(String(body.email || ""), String(body.password || ""), ip);
+    const result = await login(String(body.email || ""), String(body.password || ""));
     if (result && "error" in result) return json({ detail: result.error }, 429);
     if (!result) return json({ detail: "Invalid email or password" }, 401);
     return json(result);

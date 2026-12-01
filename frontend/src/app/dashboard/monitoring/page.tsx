@@ -132,10 +132,25 @@ function MonitoringView() {
       )}
 
       <div>
-        <h3 className="font-semibold">Recent alerts</h3>
-        <pre className="mt-2 overflow-auto rounded-lg border border-line bg-panel/80 p-4 text-xs text-mute">
-          {JSON.stringify(alerts.slice(0, 20), null, 2)}
-        </pre>
+        <h3 className="mb-3 font-semibold">Recent alerts</h3>
+        {!alerts.length ? (
+          <p className="text-sm text-mute">No alerts yet.</p>
+        ) : (
+          <div className="grid gap-3">
+            {alerts.slice(0, 20).map((a, i) => (
+              <div key={i} className="rounded-lg border border-line bg-panel/80 p-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium capitalize">{String(a.alert_type || "alert").replaceAll("_", " ")}</p>
+                  <span className="text-xs text-mute">{String(a.created_at || "")}</span>
+                </div>
+                <p className="mt-1 text-mute">
+                  {String(a.instrument || "")} {a.call_id ? `· ${String(a.call_id)}` : ""}
+                </p>
+                <p className="mt-1">{String(a.message || "")}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

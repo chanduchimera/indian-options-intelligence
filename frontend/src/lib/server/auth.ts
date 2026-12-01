@@ -15,19 +15,18 @@ function secretKey(): Uint8Array {
   if (fromEnv.length >= 32) {
     return new TextEncoder().encode(fromEnv);
   }
-  // Ephemeral per-process key when the host has not bound APP_JWT_SECRET.
-  // Not embedded in source; sessions do not survive restarts.
   if (!g.__ioiJwtSecret) {
     g.__ioiJwtSecret = randomBytes(48);
   }
   return g.__ioiJwtSecret;
 }
 
-async function signToken(user: User, minutes: number) {
+async function signToken(user: User, minutes: number, kind: "access" | "refresh") {
   return new SignJWT({
     sub: user.id,
     email: user.email,
     role: user.role.name,
+    typ: kind,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -41,8 +40,8 @@ function cookieSecure() {
 
 export async function setAuthCookies(user: User) {
   const jar = await cookies();
-  const access = await signToken(user, 60 * 12);
-  const refresh = await signToken(user, 60 * 24 * 7);
+  const access = await signToken(user, 60 * 12, "access");
+  const refresh = await signToken(user, 60 * 24 * 7, "refresh");
   jar.set(ACCESS, access, {
     httpOnly: true,
     sameSite: "lax",
@@ -68,14 +67,15 @@ export async function clearAuthCookies() {
 export async function currentUser(): Promise<User | null> {
   await ensureSeeded();
   const jar = await cookies();
-  const token = jar.get(ACCESS)?.value || jar.get(REFRESH)?.value;
+  // Access token only — refresh cookie is not accepted as a session on API routes.
+  const token = jar.get(ACCESS)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secretKey());
+    if (payload.typ && payload.typ !== "access") return null;
     const email = String(payload.email || "");
     const user = getStore().users.get(email) || null;
     if (!user || !user.is_active) return null;
-    // Role in token must match stored role (reject forged elevated claims).
     if (payload.role && payload.role !== user.role.name) return null;
     return user;
   } catch {
@@ -101,9 +101,10 @@ function rateLimitLogin(key: string): boolean {
   return true;
 }
 
-export async function login(email: string, password: string, ip = "unknown") {
+export async function login(email: string, password: string) {
   await ensureSeeded();
-  const key = `${ip}:${email.toLowerCase()}`;
+  // Key by email only — do not trust client-supplied forwarded IP headers.
+  const key = email.toLowerCase();
   if (!rateLimitLogin(key)) return { error: "Too many login attempts. Try again later." as const };
   const user = getStore().users.get(email.toLowerCase());
   if (!user || !user.is_active) return null;
@@ -115,7 +116,6 @@ export async function login(email: string, password: string, ip = "unknown") {
 
 export async function register(email: string, password: string, full_name?: string) {
   await ensureSeeded();
-  // Registration is opt-in only (APP_ALLOW_REGISTER=1). Published apps stay closed.
   if (process.env.APP_ALLOW_REGISTER !== "1") {
     throw new Error("Registration is disabled. Sign in with the configured admin account.");
   }
@@ -123,16 +123,13 @@ export async function register(email: string, password: string, full_name?: stri
   const key = email.toLowerCase();
   if (store.users.has(key)) throw new Error("Email already registered");
   if (password.length < 12) throw new Error("Password must be at least 12 characters");
-  // First local user becomes admin only in non-production when no admin was seeded.
-  const makeAdmin = store.users.size === 0;
+  // Always create non-admin users via register; admin comes only from APP_ADMIN_* secrets.
   const user: User = {
     id: `user-${crypto.randomUUID()}`,
     email: key,
     full_name: full_name || null,
     is_active: true,
-    role: makeAdmin
-      ? { id: "role-admin", name: "admin" }
-      : { id: "role-user", name: "user" },
+    role: { id: "role-user", name: "user" },
     created_at: new Date().toISOString(),
     password_hash: await bcrypt.hash(password, 10),
   };

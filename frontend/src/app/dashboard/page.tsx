@@ -108,7 +108,7 @@ function DashboardHome() {
         <>
           <div className="rounded-lg border border-line bg-elevated/80 px-4 py-3 text-sm text-mute">
             Data source: <span className="font-semibold text-ink">{String(data.data_source).toUpperCase()}</span>
-            {" — "}paper market pack supplies OI/VIX so Setup 1 can complete. Not a licensed broker stream.
+            {" — "}paper market pack (sample). Not live licensed broker analysis.
             {" "}
             <Link href="/dashboard/oi-vix" className="text-accent underline">
               Edit OI / VIX

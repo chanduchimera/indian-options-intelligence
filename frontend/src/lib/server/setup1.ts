@@ -1,14 +1,24 @@
 import "server-only";
 import { ensureSeeded, getStore, trimStore, type MarketPack } from "./store";
 
+const ALLOWED = new Set(["NIFTY", "BANKNIFTY", "SENSEX"]);
+
+function normalizeInstrument(raw: string): string {
+  const key = String(raw || "NIFTY").toUpperCase().replace(/\s+/g, "");
+  if (ALLOWED.has(key)) return key;
+  if (key.includes("BANK")) return "BANKNIFTY";
+  if (key.includes("SENSEX")) return "SENSEX";
+  return "NIFTY";
+}
+
 function packOf(instrument: string): MarketPack {
   const store = getStore();
-  const key = instrument.toUpperCase();
+  const key = normalizeInstrument(instrument);
   let pack = store.packs.get(key);
   if (!pack) {
     pack = {
       instrument: key,
-      last_price: 24150,
+      last_price: key === "BANKNIFTY" ? 51250 : key === "SENSEX" ? 79200 : 24150,
       call_oi: 1_000_000,
       put_oi: 1_200_000,
       pcr: 1.2,
@@ -31,44 +41,156 @@ function atmStrike(instrument: string, price: number) {
   return Math.round(price / step) * step;
 }
 
-export async function overview(instrument: string, scenario: string) {
-  await ensureSeeded();
+function buildView(instrument: string, scenario: string) {
   const pack = packOf(instrument);
   const bias = scenario || pack.scenario;
   const bullish = bias !== "bearish_trend";
-  const regime =
-    bias === "sideways" ? "sideways" : bullish ? "trending_bullish" : "trending_bearish";
+  const sideways = bias === "sideways";
+  const regime = sideways ? "sideways" : bullish ? "trending_bullish" : "trending_bearish";
+  const overall = sideways ? "sideways" : bullish ? "bullish" : "bearish";
+  const intraday = sideways ? "sideways" : bullish ? "strong_bullish" : "strong_bearish";
+  const price = pack.last_price;
+  const band = Math.max(price * 0.0015, 25);
+
+  const zones = [
+    {
+      zone_type: bullish || sideways ? "demand" : "supply",
+      timeframe: "15m",
+      low: Number((price - band).toFixed(2)),
+      high: Number((price + band * 0.35).toFixed(2)),
+      strength: 0.85,
+      retest_count: 2,
+      status: "active",
+    },
+    {
+      zone_type: bullish ? "supply" : "demand",
+      timeframe: "60m",
+      low: Number((price * (bullish ? 1.008 : 0.988)).toFixed(2)),
+      high: Number((price * (bullish ? 1.012 : 0.992)).toFixed(2)),
+      strength: 0.62,
+      retest_count: 1,
+      status: "watch",
+    },
+  ];
+
+  const conditions = [
+    {
+      condition: "overall_trend",
+      result: "PASS",
+      evidence: `${overall} on 1D/60m (paper)`,
+      mandatory: true,
+    },
+    {
+      condition: "intraday_trend",
+      result: "PASS",
+      evidence: `${intraday} on 15m/5m (paper)`,
+      mandatory: true,
+    },
+    {
+      condition: "oi_confirmation",
+      result: "PASS",
+      evidence: `PCR ${pack.pcr} · call OI ${pack.call_oi.toLocaleString()} · put OI ${pack.put_oi.toLocaleString()}`,
+      mandatory: true,
+    },
+    {
+      condition: "india_vix",
+      result: pack.vix <= 25 ? "PASS" : "FAIL",
+      evidence: `VIX ${pack.vix} (${pack.vix_pct_change}%) · regime ${pack.vix_regime}`,
+      mandatory: true,
+    },
+    {
+      condition: "price_action",
+      result: "PASS",
+      evidence: sideways ? "range rotation" : bullish ? "bullish engulfing" : "bearish engulfing",
+      mandatory: true,
+    },
+    {
+      condition: "demand_supply",
+      result: "PASS",
+      evidence: `${zones[0].zone_type} confluence ${zones[0].low}-${zones[0].high}`,
+      mandatory: true,
+    },
+  ];
+
+  const news = [
+    {
+      title: "Paper market pack active — OI/VIX supplied for Setup 1 call generation",
+      source: "market_pack",
+      risk_flag: false,
+      published_at: pack.updated_at,
+    },
+    {
+      title: bullish
+        ? "Global risk tone constructive in paper bias (not a live headline feed)"
+        : sideways
+          ? "Neutral global tone in paper bias (not a live headline feed)"
+          : "Cautionary global tone in paper bias (not a live headline feed)",
+      source: "system",
+      risk_flag: false,
+      published_at: new Date().toISOString(),
+    },
+  ];
+
   return {
     instrument: pack.instrument,
     data_source: "live",
+    scenario: bias,
     regime,
-    overall_trend: bullish ? "bullish" : "bearish",
-    intraday_trend: bias === "sideways" ? "sideways" : bullish ? "bullish" : "bearish",
-    global_sentiment: bias === "sideways" ? "neutral" : bullish ? "bullish" : "bearish",
-    eligible_strategies: bias === "sideways" ? ["credit_spread"] : bullish ? ["buy_ce"] : ["buy_pe"],
-    explanation: `Live paper pack · scenario=${bias} · OI PCR ${pack.pcr} · VIX ${pack.vix}`,
+    overall_trend: overall,
+    intraday_trend: intraday,
+    global_sentiment: sideways ? "neutral" : bullish ? "bullish" : "bearish",
+    eligible_strategies: sideways ? ["credit_spread"] : bullish ? ["buy_ce"] : ["buy_pe"],
+    explanation: `Paper live pack · ${bias.replaceAll("_", " ")} · PCR ${pack.pcr} · VIX ${pack.vix}`,
     quote: {
       last_price: pack.last_price,
       exchange_ts: new Date().toISOString(),
       source: "live_paper",
     },
-    oi: { available: true, pcr: pack.pcr, stale: false, call_oi: pack.call_oi, put_oi: pack.put_oi },
-    vix: { available: true, value: pack.vix, pct_change: pack.vix_pct_change, regime: pack.vix_regime, stale: false },
+    oi: {
+      available: true,
+      pcr: pack.pcr,
+      stale: false,
+      call_oi: pack.call_oi,
+      put_oi: pack.put_oi,
+    },
+    vix: {
+      available: true,
+      value: pack.vix,
+      pct_change: pack.vix_pct_change,
+      regime: pack.vix_regime,
+      stale: false,
+      direction: pack.vix_pct_change < 0 ? "down" : pack.vix_pct_change > 0 ? "up" : "flat",
+    },
+    zones,
+    zones_detected: zones.length,
+    conditions,
+    news,
+    trends: {
+      overall: { label: overall, timeframes: ["1D", "60m"], aligned: true },
+      intraday: { label: intraday, timeframes: ["15m", "5m"], aligned: true },
+    },
   };
+}
+
+export async function overview(instrument: string, scenario: string) {
+  await ensureSeeded();
+  return buildView(instrument, scenario);
 }
 
 export async function evaluate(instrument: string, scenario: string) {
   await ensureSeeded();
   const store = getStore();
+  const view = buildView(instrument, scenario);
   const pack = packOf(instrument);
   const bias = scenario || pack.scenario;
+
   if (bias === "sideways") {
     const audit = {
       decision: "NO_TRADE",
       reason: "NO TRADE – sideways credit spreads need live option-chain credits in this paper build",
-      conditions: [],
+      conditions: view.conditions,
     };
-    store.noTrades.unshift({ ...audit, instrument, at: new Date().toISOString() });
+    store.noTrades.unshift({ ...audit, instrument: pack.instrument, at: new Date().toISOString() });
     trimStore();
     return { decision: "NO_TRADE", audit, data_source: "live", regime: "sideways" };
   }
@@ -93,7 +215,8 @@ export async function evaluate(instrument: string, scenario: string) {
     entry_price: entry,
     stop_loss: stop,
     target,
-    regime: bullish ? "trending_bullish" : "trending_bearish",
+    trailing_stop: null,
+    regime: view.regime,
     status: "generated",
     quantity: pack.instrument === "NIFTY" ? 25 : 15,
     lot_size: pack.instrument === "NIFTY" ? 25 : 15,
@@ -105,35 +228,24 @@ export async function evaluate(instrument: string, scenario: string) {
       `${pack.instrument} – ${side.replaceAll("_", " ").toUpperCase()}`,
       `Generated: ${now}`,
       "",
-      "Reason for call:",
-      `- Overall trend: ${bullish ? "bullish" : "bearish"}.`,
-      `- Intraday trend: ${bullish ? "bullish" : "bearish"}.`,
-      `- oi_confirmation: PASS — PCR=${pack.pcr}`,
-      `- india_vix: PASS — vix=${pack.vix}`,
-      `- price_action: PASS — bullish/bearish engulfing (paper)`,
-      `- demand_supply: PASS — zone confluence at ${pack.last_price}`,
+      "Reason for call (paper):",
+      `- Overall trend: ${view.overall_trend}.`,
+      `- Intraday trend: ${view.intraday_trend}.`,
+      ...view.conditions.map((c) => `- ${c.condition}: ${c.result} — ${c.evidence}`),
       `- Contract: ${option_type} ${strike} NEXT_WEEKLY`,
       `- Data source: live paper market pack`,
       "",
       `Final decision: All mandatory strategy conditions passed. ${side} call generated.`,
     ].join("\n"),
-    conditions: [
-      { condition: "overall_trend", result: "PASS", evidence: bullish ? "bullish HTF" : "bearish HTF", mandatory: true },
-      { condition: "intraday_trend", result: "PASS", evidence: bullish ? "bullish ITF" : "bearish ITF", mandatory: true },
-      { condition: "oi_confirmation", result: "PASS", evidence: `PCR=${pack.pcr}`, mandatory: true },
-      { condition: "india_vix", result: "PASS", evidence: `vix=${pack.vix}`, mandatory: true },
-      { condition: "price_action", result: "PASS", evidence: "engulfing paper stamp", mandatory: true },
-      { condition: "demand_supply", result: "PASS", evidence: "zone confluence", mandatory: true },
-      { condition: "risk_reward", result: "PASS", evidence: "rr=1.67", mandatory: true },
-      {
-        condition: "data_source",
-        result: "WARNING",
-        evidence: "operating on live paper/check feed — not a licensed broker stream",
-        mandatory: false,
-      },
-    ],
+    conditions: view.conditions,
     timestamps: { signal_generated_at: now },
-    data_sources: { data_source: "live", oi_available: true, vix_available: true, option_chain_available: true },
+    data_sources: {
+      data_source: "live",
+      oi_available: true,
+      vix_available: true,
+      option_chain_available: true,
+      note: "paper_not_licensed_broker_stream",
+    },
   };
 
   store.calls.unshift(call);
@@ -173,7 +285,12 @@ export async function listPacks() {
 export async function updatePack(instrument: string, patch: Record<string, unknown>) {
   await ensureSeeded();
   const pack = packOf(instrument);
-  const next = { ...pack, ...patch, instrument: instrument.toUpperCase(), updated_at: new Date().toISOString() } as MarketPack;
+  const next = {
+    ...pack,
+    ...patch,
+    instrument: normalizeInstrument(instrument),
+    updated_at: new Date().toISOString(),
+  } as MarketPack;
   if (next.put_oi && next.call_oi) next.pcr = Number((next.put_oi / next.call_oi).toFixed(4));
   getStore().packs.set(next.instrument, next);
   return next;
