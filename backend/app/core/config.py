@@ -57,7 +57,9 @@ class Settings(BaseSettings):
     # Never scrape TradingView or NSE. Kite remains optional later.
     market_data_mode: str = "live"  # live|tradingview|fixture|mock|kite
     tradingview_webhook_token: str | None = None
+    # Path A — Zerodha Kite (also accepts APP_KITE_* via credentials helper)
     kite_api_key: str | None = None
+    kite_api_secret: str | None = None
     kite_access_token: str | None = None
 
 

@@ -45,10 +45,11 @@ Without Docker (agent / constrained hosts), see [DEPLOYMENT.md](./DEPLOYMENT.md)
 
 ## What it does **not** include yet
 
-- Live broker execution  
-- Paper trading runtime  
-- Real vendor API calls (no invented endpoints)  
-- Strategy/signal engines in production mode  
+- Live broker **order** execution (paper only)  
+- Multi-year **expired options** historical P&L (Kite Path A limitation)  
+- Licensed news sentiment feed  
+
+**Path A (Kite):** add `APP_KITE_API_KEY`, `APP_KITE_API_SECRET`, `APP_KITE_ACCESS_TOKEN` via Cursor secrets (or local `KITE_*`). Smoke: `python3 scripts/kite_smoke_check.py`.
 
 ---
 
@@ -56,18 +57,15 @@ Without Docker (agent / constrained hosts), see [DEPLOYMENT.md](./DEPLOYMENT.md)
 
 | Document | Contents |
 | --- | --- |
-| [ARCHITECTURE.md](./ARCHITECTURE.md) | Modular monolith, 20 modules, M1 vs future |
-| [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) | M1 tables + reserved future schema |
-| [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) | HTTP API for auth, admin, health, stubs |
-| [MARKET_DATA_INTEGRATIONS.md](./MARKET_DATA_INTEGRATIONS.md) | Provider Protocols (no fake broker URLs) |
-| [STRATEGY_ENGINE.md](./STRATEGY_ENGINE.md) | Future strategy/signal pipeline design |
+| [docs/PHASE1_ARCHITECTURE_AND_DATA_AVAILABILITY.md](./docs/PHASE1_ARCHITECTURE_AND_DATA_AVAILABILITY.md) | Audit + gaps |
+| [docs/PHASE2_DATA_SOURCES_REPORT.md](./docs/PHASE2_DATA_SOURCES_REPORT.md) | NSE/BSE/global/news + Kite Path A |
+| [docs/PHASE3_PREMARKET_REGIME_ENGINE.md](./docs/PHASE3_PREMARKET_REGIME_ENGINE.md) | Pre-market + regime |
+| [ARCHITECTURE.md](./ARCHITECTURE.md) | Modular monolith, 20 modules |
+| [MARKET_DATA_INTEGRATIONS.md](./MARKET_DATA_INTEGRATIONS.md) | Provider Protocols + Path A |
+| [STRATEGY_ENGINE.md](./STRATEGY_ENGINE.md) | Strategy/signal pipeline design |
 | [SECURITY.md](./SECURITY.md) | Cookies, hashing, secrets, audit rules |
 | [DEPLOYMENT.md](./DEPLOYMENT.md) | Compose, PowerShell, SQLite fallback |
-| [IMPLEMENTATION_ROADMAP.md](./IMPLEMENTATION_ROADMAP.md) | Milestone sequence |
-| [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) | Live M1 checklist |
-| [TECHNICAL_DECISIONS.md](./TECHNICAL_DECISIONS.md) | ADRs |
-| [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) | Apt/Docker agent limits, Next upgrade notes |
-| [CHANGELOG.md](./CHANGELOG.md) | Unreleased / 0.1.0 |
+| [CHANGELOG.md](./CHANGELOG.md) | Version history |
 | [docs/SETUP_REPORT.md](./docs/SETUP_REPORT.md) | Agent environment inspection |
 
 ---

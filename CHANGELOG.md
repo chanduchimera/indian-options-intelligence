@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0-phase2-3] — Path A Kite + pre-market/regime research (2026-12-01)
+
+### Added
+- `docs/PHASE2_DATA_SOURCES_REPORT.md` — NSE/BSE/global/news source matrix; Kite Path A limits
+- `docs/PHASE3_PREMARKET_REGIME_ENGINE.md` — previous session, pre-open, regime policy
+- Kite Connect client scaffold (`backend/app/modules/market_data/kite/`) — no live orders
+- Research engines: CPR, previous session, pre-market, regime classifier
+- APIs: `GET /kite/status`, `GET /research/levels/{index}`, `POST /research/premarket`, `POST /research/regime`
+- `scripts/kite_smoke_check.py`; unit tests without network
+- Hosted secret bindings requested: `APP_KITE_API_KEY`, `APP_KITE_API_SECRET`, `APP_KITE_ACCESS_TOKEN`
+
+### Notes
+- Expired options history **not** available on Kite — option P&L backtests remain blocked until archive/vendor
+- Existing Setup 1 strategy modules preserved (Phase 1 backup untouched)
+
 ## [0.3.0-phase1] — Intraday signal engine Phase 1 audit (2026-12-01)
 
 ### Added

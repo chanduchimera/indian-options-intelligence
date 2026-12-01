@@ -14,9 +14,11 @@ Focus underlyings: **NIFTY 50** (`NIFTY`), **BANK NIFTY** (`BANKNIFTY`), **SENSE
 | Price overlay | Optional TradingView snapshot/widget; pack last_price used when no TV snapshot |
 | Chain | Paper ATM premium for directional CE/PE (labeled); credit spreads still need real credits |
 | Forbidden | Scraping TradingView pages or NSE HTML |
-| Later | Zerodha Kite Connect when API key + access token are configured (`mode=kite`) |
+| Path A | Zerodha Kite Connect when `APP_KITE_*` / `KITE_*` credentials are configured (`mode=kite`) |
 
-Env: `MARKET_DATA_MODE=live`, optional `TRADINGVIEW_WEBHOOK_TOKEN`.
+Env: `MARKET_DATA_MODE=live`, optional `TRADINGVIEW_WEBHOOK_TOKEN`, optional `KITE_API_KEY` + `KITE_ACCESS_TOKEN` (+ `KITE_API_SECRET` for login exchange).
+
+See `docs/PHASE2_DATA_SOURCES_REPORT.md` for licensing, historical depth, and the **expired-options gap**.
 
 ---
 

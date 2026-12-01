@@ -20,6 +20,7 @@ data/tradingview_snapshots.json
 data/market_pack.json
 backend/data/tradingview_snapshots.json
 backend/data/market_pack.json
+backend/data/kite_archive/
 
 # Node
 node_modules/

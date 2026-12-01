@@ -72,8 +72,19 @@ def resolve_context(instrument: str, mode: str, scenario: str) -> MarketContext:
             return build_tradingview_context(instrument)
         return build_live_paper_context(instrument, scenario=scenario or None)
     if mode == "kite":
-        # Optional later when API credentials are configured.
-        return empty_unavailable_context(instrument)
+        # Path A: live Setup 1 context via Kite lands after credentialed candle/OI mapping.
+        # Until then, do not invent quotes — return explicit unavailable context.
+        from app.modules.market_data.kite.credentials import load_kite_credentials
+
+        creds = load_kite_credentials()
+        ctx = empty_unavailable_context(instrument)
+        if not creds.market_data_ready:
+            ctx.quote.quality_notes.append("Kite credentials missing — add APP_KITE_* / KITE_* secrets")
+        else:
+            ctx.quote.quality_notes.append(
+                "Kite credentials present; Setup 1 live kite context wiring uses archive/quote adapters next"
+            )
+        return ctx
     return empty_unavailable_context(instrument)
 
 

@@ -18,6 +18,7 @@ import {
   refreshLivePack,
   updatePack,
 } from "@/lib/server/setup1";
+import { computeCpr, kiteStatusFromEnv } from "@/lib/server/research";
 import { ensureSeeded, getStore, publicUser, trimStore } from "@/lib/server/store";
 
 export const runtime = "nodejs";
@@ -244,17 +245,54 @@ async function handle(req: NextRequest, path: string[]) {
   }
   if (joined === "setup1/data-health" && method === "GET") {
     if (!(await requireUser())) return unauthorized();
+    const kite = kiteStatusFromEnv();
     return json({
       providers: [
         { provider: "yahoo_finance_live", status: "ok", last_ok_at: new Date().toISOString(), last_error: null },
         { provider: "market_pack_oi", status: "ok", last_ok_at: new Date().toISOString(), last_error: null },
+        {
+          provider: "zerodha_kite_connect",
+          status: kite.configured ? "configured" : "awaiting_credentials",
+          last_ok_at: null,
+          last_error: kite.configured ? null : "credentials_missing",
+        },
       ],
       policy: {
         default_mode: "live_index_quotes_plus_pack_oi",
         index_source: "yahoo_finance",
         oi_source: "editable_market_pack",
+        path_a: "kite_when_APP_KITE_secrets_present",
         nse_scraping: "forbidden",
         tradingview_scraping: "forbidden",
+        orders: "paper_only",
+      },
+    });
+  }
+  if (joined === "kite/status" && method === "GET") {
+    if (!(await requireUser())) return unauthorized();
+    return json(kiteStatusFromEnv());
+  }
+  if (joined.startsWith("research/levels/") && method === "GET") {
+    if (!(await requireUser())) return unauthorized();
+    const index = joined.split("/")[2]?.toUpperCase();
+    if (!["NIFTY", "BANKNIFTY", "SENSEX"].includes(index)) {
+      return json({ detail: "index must be NIFTY|BANKNIFTY|SENSEX" }, 400);
+    }
+    const prevHigh = Number(url.searchParams.get("prev_high"));
+    const prevLow = Number(url.searchParams.get("prev_low"));
+    const prevClose = Number(url.searchParams.get("prev_close"));
+    if (![prevHigh, prevLow, prevClose].every((n) => Number.isFinite(n) && n > 0)) {
+      return json({ detail: "prev_high, prev_low, prev_close required" }, 400);
+    }
+    const cpr = computeCpr(prevHigh, prevLow, prevClose);
+    return json({
+      index,
+      cpr,
+      display: {
+        previous_high: prevHigh,
+        previous_low: prevLow,
+        previous_close: prevClose,
+        ...cpr,
       },
     });
   }
