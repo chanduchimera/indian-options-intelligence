@@ -38,6 +38,9 @@ export const setup1Api = {
     ),
   calls: () => request<Record<string, unknown>[]>("/api/v1/setup1/calls"),
   activeCalls: () => request<Record<string, unknown>[]>("/api/v1/setup1/calls/active"),
+  completedCalls: () => request<Record<string, unknown>[]>("/api/v1/setup1/calls/completed"),
+  liveQuote: (instrument = "NIFTY") =>
+    request<Record<string, unknown>>(`/api/v1/setup1/live-quote?instrument=${instrument}`),
   call: (id: string) => request<Record<string, unknown>>(`/api/v1/setup1/calls/${id}`),
   monitor: (id: string, premium: string) =>
     request<Record<string, unknown>>(`/api/v1/setup1/calls/${id}/monitor`, {

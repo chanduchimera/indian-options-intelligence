@@ -50,6 +50,8 @@ function DashboardHome() {
   const quote = (data?.quote || {}) as Record<string, unknown>;
   const oi = (data?.oi || {}) as Record<string, unknown>;
   const vix = (data?.vix || {}) as Record<string, unknown>;
+  const liveSpot = quote.last_price != null ? String(quote.last_price) : "—";
+  const liveIst = quote.exchange_ts_ist ? String(quote.exchange_ts_ist) : "—";
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -107,8 +109,10 @@ function DashboardHome() {
       ) : (
         <>
           <div className="rounded-lg border border-line bg-elevated/80 px-4 py-3 text-sm text-mute">
-            Data source: <span className="font-semibold text-ink">{String(data.data_source).toUpperCase()}</span>
-            {" — "}paper market pack (sample). Not live licensed broker analysis.
+            Data source: <span className="font-semibold text-ink">{String(data.data_source)}</span>
+            {" · "}spot <span className="font-semibold text-ink">{liveSpot}</span>
+            {" · "}{liveIst}
+            {" — "}index/VIX from live quotes when available; OI still from paper pack.
             {" "}
             <Link href="/dashboard/oi-vix" className="text-accent underline">
               Edit OI / VIX

@@ -125,7 +125,10 @@ function CallsView() {
                 </p>
                 <span className="text-xs uppercase tracking-wider text-mute">{String(c.status)}</span>
               </div>
-              <p className="mt-1 text-xs text-mute">Generated (UTC stored): {String(ts.signal_generated_at)}</p>
+              <p className="mt-1 text-xs text-mute">
+                Generated: {String(ts.signal_generated_at_ist || ts.signal_generated_at || "—")}
+                {c.underlying_spot != null ? ` · Spot ${String(c.underlying_spot)}` : ""}
+              </p>
               <p className="mt-2 text-sm">{String(c.reason_summary)}</p>
               <p className="mt-2 text-sm text-mute">
                 Entry {String(c.entry_price)} · SL {String(c.stop_loss)} · Target {String(c.target)} · Regime{" "}

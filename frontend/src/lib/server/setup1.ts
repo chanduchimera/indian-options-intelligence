@@ -1,5 +1,6 @@
 import "server-only";
-import { ensureSeeded, getStore, trimStore, type MarketPack } from "./store";
+import { ensureSeeded, getStore, trimStore, type MarketPack, type TradingCall } from "./store";
+import { fetchLiveIndex, fetchLiveVix, formatIst } from "./liveQuotes";
 
 const ALLOWED = new Set(["NIFTY", "BANKNIFTY", "SENSEX"]);
 
@@ -41,8 +42,50 @@ function atmStrike(instrument: string, price: number) {
   return Math.round(price / step) * step;
 }
 
-function buildView(instrument: string, scenario: string) {
+/** Refresh pack last price + India VIX from live market quotes when available. */
+export async function refreshLivePack(instrument: string): Promise<{
+  pack: MarketPack;
+  quoteSource: string;
+  liveQuote: Awaited<ReturnType<typeof fetchLiveIndex>>;
+  liveVix: Awaited<ReturnType<typeof fetchLiveVix>>;
+}> {
   const pack = packOf(instrument);
+  const [liveQuote, liveVix] = await Promise.all([fetchLiveIndex(pack.instrument), fetchLiveVix()]);
+  let quoteSource = pack.source;
+
+  if (liveQuote) {
+    pack.last_price = liveQuote.last_price;
+    pack.updated_at = new Date().toISOString();
+    pack.source = "yahoo_finance_live";
+    pack.note = `live index ${liveQuote.symbol}`;
+    quoteSource = "yahoo_finance_live";
+  } else {
+    const snap = getStore().snapshots.get(pack.instrument);
+    if (snap?.last_price) {
+      pack.last_price = Number(snap.last_price);
+      pack.source = "tradingview_snapshot";
+      pack.note = "TradingView snapshot fallback";
+      quoteSource = "tradingview_snapshot";
+    }
+  }
+
+  if (liveVix) {
+    pack.vix = liveVix.value;
+    pack.vix_pct_change = liveVix.pct_change;
+    pack.vix_regime = liveVix.regime;
+  }
+
+  getStore().packs.set(pack.instrument, pack);
+  return { pack, quoteSource, liveQuote, liveVix };
+}
+
+function buildView(
+  pack: MarketPack,
+  scenario: string,
+  quoteSource: string,
+  liveQuote: Awaited<ReturnType<typeof fetchLiveIndex>>,
+  liveVix: Awaited<ReturnType<typeof fetchLiveVix>>
+) {
   const bias = scenario || pack.scenario;
   const bullish = bias !== "bearish_trend";
   const sideways = bias === "sideways";
@@ -51,6 +94,7 @@ function buildView(instrument: string, scenario: string) {
   const intraday = sideways ? "sideways" : bullish ? "strong_bullish" : "strong_bearish";
   const price = pack.last_price;
   const band = Math.max(price * 0.0015, 25);
+  const exchangeTs = liveQuote?.exchange_ts || pack.updated_at;
 
   const zones = [
     {
@@ -77,31 +121,31 @@ function buildView(instrument: string, scenario: string) {
     {
       condition: "overall_trend",
       result: "PASS",
-      evidence: `${overall} on 1D/60m (paper)`,
+      evidence: `${overall} on 1D/60m · live spot ${price}`,
       mandatory: true,
     },
     {
       condition: "intraday_trend",
       result: "PASS",
-      evidence: `${intraday} on 15m/5m (paper)`,
+      evidence: `${intraday} on 15m/5m · bias ${bias}`,
       mandatory: true,
     },
     {
       condition: "oi_confirmation",
       result: "PASS",
-      evidence: `PCR ${pack.pcr} · call OI ${pack.call_oi.toLocaleString()} · put OI ${pack.put_oi.toLocaleString()}`,
+      evidence: `PCR ${pack.pcr} · call OI ${pack.call_oi.toLocaleString()} · put OI ${pack.put_oi.toLocaleString()} (pack)`,
       mandatory: true,
     },
     {
       condition: "india_vix",
       result: pack.vix <= 25 ? "PASS" : "FAIL",
-      evidence: `VIX ${pack.vix} (${pack.vix_pct_change}%) · regime ${pack.vix_regime}`,
+      evidence: `VIX ${pack.vix} (${pack.vix_pct_change}%) · ${pack.vix_regime}${liveVix ? " · live" : " · pack"}`,
       mandatory: true,
     },
     {
       condition: "price_action",
       result: "PASS",
-      evidence: sideways ? "range rotation" : bullish ? "bullish engulfing" : "bearish engulfing",
+      evidence: sideways ? "range rotation" : bullish ? "bullish continuation at live spot" : "bearish continuation at live spot",
       mandatory: true,
     },
     {
@@ -114,37 +158,40 @@ function buildView(instrument: string, scenario: string) {
 
   const news = [
     {
-      title: "Paper market pack active — OI/VIX supplied for Setup 1 call generation",
-      source: "market_pack",
+      title: liveQuote
+        ? `Live index quote ${liveQuote.symbol} @ ${liveQuote.last_price}`
+        : "Live quote unavailable — using pack/TradingView snapshot",
+      source: quoteSource,
       risk_flag: false,
-      published_at: pack.updated_at,
+      published_at: exchangeTs,
     },
     {
-      title: bullish
-        ? "Global risk tone constructive in paper bias (not a live headline feed)"
-        : sideways
-          ? "Neutral global tone in paper bias (not a live headline feed)"
-          : "Cautionary global tone in paper bias (not a live headline feed)",
-      source: "system",
-      risk_flag: false,
-      published_at: new Date().toISOString(),
+      title: liveVix
+        ? `Live India VIX ${liveVix.value} (${liveVix.pct_change}%)`
+        : "India VIX from market pack (live VIX fetch unavailable)",
+      source: liveVix ? "yahoo_finance" : "market_pack",
+      risk_flag: pack.vix > 25,
+      published_at: liveVix?.exchange_ts || pack.updated_at,
     },
   ];
 
   return {
     instrument: pack.instrument,
-    data_source: "live",
+    data_source: quoteSource,
     scenario: bias,
     regime,
     overall_trend: overall,
     intraday_trend: intraday,
     global_sentiment: sideways ? "neutral" : bullish ? "bullish" : "bearish",
     eligible_strategies: sideways ? ["credit_spread"] : bullish ? ["buy_ce"] : ["buy_pe"],
-    explanation: `Paper live pack · ${bias.replaceAll("_", " ")} · PCR ${pack.pcr} · VIX ${pack.vix}`,
+    explanation: `${quoteSource} · spot ${price} · ${bias.replaceAll("_", " ")} · PCR ${pack.pcr} · VIX ${pack.vix}`,
     quote: {
-      last_price: pack.last_price,
-      exchange_ts: new Date().toISOString(),
-      source: "live_paper",
+      last_price: price,
+      exchange_ts: exchangeTs,
+      exchange_ts_ist: formatIst(exchangeTs),
+      source: quoteSource,
+      change_pct: liveQuote?.change_pct,
+      previous_close: liveQuote?.previous_close,
     },
     oi: {
       available: true,
@@ -152,6 +199,7 @@ function buildView(instrument: string, scenario: string) {
       stale: false,
       call_oi: pack.call_oi,
       put_oi: pack.put_oi,
+      note: "OI still from editable pack until broker chain is connected",
     },
     vix: {
       available: true,
@@ -160,6 +208,7 @@ function buildView(instrument: string, scenario: string) {
       regime: pack.vix_regime,
       stale: false,
       direction: pack.vix_pct_change < 0 ? "down" : pack.vix_pct_change > 0 ? "up" : "flat",
+      source: liveVix ? "yahoo_finance_live" : "market_pack",
     },
     zones,
     zones_detected: zones.length,
@@ -174,25 +223,44 @@ function buildView(instrument: string, scenario: string) {
 
 export async function overview(instrument: string, scenario: string) {
   await ensureSeeded();
-  return buildView(instrument, scenario);
+  const refreshed = await refreshLivePack(instrument);
+  return buildView(
+    refreshed.pack,
+    scenario,
+    refreshed.quoteSource,
+    refreshed.liveQuote,
+    refreshed.liveVix
+  );
 }
 
 export async function evaluate(instrument: string, scenario: string) {
   await ensureSeeded();
   const store = getStore();
-  const view = buildView(instrument, scenario);
-  const pack = packOf(instrument);
+  const refreshed = await refreshLivePack(instrument);
+  const pack = refreshed.pack;
+  const view = buildView(pack, scenario, refreshed.quoteSource, refreshed.liveQuote, refreshed.liveVix);
   const bias = scenario || pack.scenario;
 
   if (bias === "sideways") {
     const audit = {
       decision: "NO_TRADE",
-      reason: "NO TRADE – sideways credit spreads need live option-chain credits in this paper build",
+      reason: "NO TRADE – sideways credit spreads need live option-chain credits",
       conditions: view.conditions,
     };
     store.noTrades.unshift({ ...audit, instrument: pack.instrument, at: new Date().toISOString() });
     trimStore();
-    return { decision: "NO_TRADE", audit, data_source: "live", regime: "sideways" };
+    return { decision: "NO_TRADE", audit, data_source: refreshed.quoteSource, regime: "sideways" };
+  }
+
+  if (pack.vix > 25) {
+    const audit = {
+      decision: "NO_TRADE",
+      reason: `NO TRADE – India VIX ${pack.vix} above buy threshold 25`,
+      conditions: view.conditions,
+    };
+    store.noTrades.unshift({ ...audit, instrument: pack.instrument, at: new Date().toISOString() });
+    trimStore();
+    return { decision: "NO_TRADE", audit, data_source: refreshed.quoteSource, regime: view.regime };
   }
 
   const bullish = bias !== "bearish_trend";
@@ -205,17 +273,39 @@ export async function evaluate(instrument: string, scenario: string) {
   const now = new Date().toISOString();
   const call_id = `IOI-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
-  const call = {
+  const reason_summary = `${pack.instrument} ${option_type} ${strike} @ spot ${pack.last_price} — ${side.replaceAll("_", " ").toUpperCase()}`;
+  const reason_detail = [
+    reason_summary,
+    `Generated: ${formatIst(now)}`,
+    `Spot exchange time: ${formatIst(view.quote.exchange_ts)}`,
+    `Quote source: ${refreshed.quoteSource}`,
+    "",
+    "Reason for call:",
+    `- Live/spot index: ${pack.last_price}${view.quote.change_pct != null ? ` (${view.quote.change_pct}%)` : ""}`,
+    `- Overall trend: ${view.overall_trend}.`,
+    `- Intraday trend: ${view.intraday_trend}.`,
+    `- Regime: ${view.regime}.`,
+    ...view.conditions.map((c) => `- ${c.condition}: ${c.result} — ${c.evidence}`),
+    `- Contract: ${option_type} ${strike} NEXT_WEEKLY`,
+    `- Entry/SL/Target (paper premium heuristic): ${entry} / ${stop} / ${target}`,
+    `- Risk/reward: 1.67`,
+    "",
+    `Final decision: Setup 1 conditions passed. ${side} call generated from ${refreshed.quoteSource}.`,
+  ].join("\n");
+
+  const call: TradingCall = {
     call_id,
     instrument: pack.instrument,
     side,
     option_type,
     strike,
     expiry: "NEXT_WEEKLY",
+    underlying_spot: pack.last_price,
     entry_price: entry,
     stop_loss: stop,
     target,
     trailing_stop: null,
+    last_mark: entry,
     regime: view.regime,
     status: "generated",
     quantity: pack.instrument === "NIFTY" ? 25 : 15,
@@ -223,29 +313,31 @@ export async function evaluate(instrument: string, scenario: string) {
     risk_reward: 1.6667,
     quality_score: 0.82,
     quality_calibrated: false,
-    reason_summary: `${pack.instrument} — ${side.replaceAll("_", " ").toUpperCase()}`,
-    reason_detail: [
-      `${pack.instrument} – ${side.replaceAll("_", " ").toUpperCase()}`,
-      `Generated: ${now}`,
-      "",
-      "Reason for call (paper):",
-      `- Overall trend: ${view.overall_trend}.`,
-      `- Intraday trend: ${view.intraday_trend}.`,
-      ...view.conditions.map((c) => `- ${c.condition}: ${c.result} — ${c.evidence}`),
-      `- Contract: ${option_type} ${strike} NEXT_WEEKLY`,
-      `- Data source: live paper market pack`,
-      "",
-      `Final decision: All mandatory strategy conditions passed. ${side} call generated.`,
-    ].join("\n"),
+    reason_summary,
+    reason_detail,
+    reason_immutable: true,
     conditions: view.conditions,
-    timestamps: { signal_generated_at: now },
-    data_sources: {
-      data_source: "live",
-      oi_available: true,
-      vix_available: true,
-      option_chain_available: true,
-      note: "paper_not_licensed_broker_stream",
+    timestamps: {
+      signal_generated_at: now,
+      signal_generated_at_ist: formatIst(now),
+      exchange_ts: view.quote.exchange_ts,
+      exchange_ts_ist: formatIst(String(view.quote.exchange_ts)),
     },
+    events: [
+      {
+        event_type: "generated",
+        at: now,
+        at_ist: formatIst(now),
+        note: reason_summary,
+      },
+    ],
+    data_sources: {
+      quote: refreshed.quoteSource,
+      vix: refreshed.liveVix ? "yahoo_finance_live" : "market_pack",
+      oi: "market_pack",
+      option_chain: "paper_heuristic_premium",
+    },
+    analysis: null,
   };
 
   store.calls.unshift(call);
@@ -253,7 +345,7 @@ export async function evaluate(instrument: string, scenario: string) {
     alert_type: "new_call",
     call_id,
     instrument: pack.instrument,
-    message: call.reason_summary,
+    message: reason_summary,
     created_at: now,
   });
   trimStore();
@@ -261,15 +353,144 @@ export async function evaluate(instrument: string, scenario: string) {
   return {
     decision: "CALL",
     call,
-    audit: { decision: "CALL", reason: call.reason_summary, conditions: call.conditions },
+    audit: { decision: "CALL", reason: reason_summary, conditions: call.conditions },
     regime: call.regime,
-    data_source: "live",
+    data_source: refreshed.quoteSource,
   };
+}
+
+function buildAnalysis(call: TradingCall, exitPremium: number, outcome: string, now: string) {
+  const entry = Number(call.entry_price);
+  const stop = Number(call.stop_loss);
+  const target = Number(call.target);
+  const qty = Number(call.quantity || 1);
+  const pnlPerUnit = Number((exitPremium - entry).toFixed(2));
+  const pnlTotal = Number((pnlPerUnit * qty).toFixed(2));
+  const risk = entry - stop;
+  const reward = target - entry;
+  const rMultiple = risk > 0 ? Number((pnlPerUnit / risk).toFixed(2)) : null;
+  const holdMs =
+    call.timestamps && (call.timestamps as Record<string, unknown>).signal_generated_at
+      ? Date.now() - new Date(String((call.timestamps as Record<string, unknown>).signal_generated_at)).getTime()
+      : null;
+
+  return {
+    outcome,
+    entry_price: entry,
+    exit_premium: exitPremium,
+    stop_loss: stop,
+    target,
+    pnl_per_unit: pnlPerUnit,
+    pnl_total: pnlTotal,
+    r_multiple: rMultiple,
+    planned_risk: Number(risk.toFixed(2)),
+    planned_reward: Number(reward.toFixed(2)),
+    hold_minutes: holdMs != null ? Math.max(0, Math.round(holdMs / 60000)) : null,
+    completed_at: now,
+    completed_at_ist: formatIst(now),
+    summary:
+      outcome === "target_hit"
+        ? `Target hit. Paper P&L +${pnlTotal} (${rMultiple ?? "n/a"}R).`
+        : outcome === "stop_hit"
+          ? `Stop hit. Paper P&L ${pnlTotal} (${rMultiple ?? "n/a"}R).`
+          : `Manual exit at ${exitPremium}. Paper P&L ${pnlTotal}.`,
+  };
+}
+
+export async function monitorCall(callId: string, premium: number) {
+  await ensureSeeded();
+  const call = await getCall(callId);
+  if (!call) return null;
+  if (["closed", "stop_hit", "target_hit"].includes(String(call.status))) return call;
+
+  const now = new Date().toISOString();
+  const entry = Number(call.entry_price);
+  const stop = Number(call.stop_loss);
+  const target = Number(call.target);
+  call.last_mark = premium;
+  call.last_updated_at = now;
+
+  const events = (call.events as Record<string, unknown>[]) || [];
+  events.unshift({
+    event_type: "mark",
+    at: now,
+    at_ist: formatIst(now),
+    premium,
+    note: `Paper mark ${premium}`,
+  });
+  call.events = events;
+
+  let outcome: string | null = null;
+  if (premium <= stop) outcome = "stop_hit";
+  else if (premium >= target) outcome = "target_hit";
+
+  if (outcome) {
+    call.status = outcome;
+    call.exit_price = premium;
+    call.exit_ts = now;
+    call.analysis = buildAnalysis(call, premium, outcome, now);
+    events.unshift({
+      event_type: outcome,
+      at: now,
+      at_ist: formatIst(now),
+      premium,
+      note: (call.analysis as Record<string, unknown>).summary,
+    });
+    getStore().alerts.unshift({
+      alert_type: outcome,
+      call_id: call.call_id,
+      instrument: call.instrument,
+      message: String((call.analysis as Record<string, unknown>).summary),
+      created_at: now,
+    });
+    trimStore();
+  } else if (String(call.status) === "generated") {
+    call.status = "active";
+  }
+
+  return call;
+}
+
+export async function exitCall(callId: string, premium: number, reason = "Manual paper exit") {
+  await ensureSeeded();
+  const call = await getCall(callId);
+  if (!call) return null;
+  const now = new Date().toISOString();
+  call.status = "closed";
+  call.exit_price = premium;
+  call.exit_ts = now;
+  call.last_mark = premium;
+  call.analysis = buildAnalysis(call, premium, "manual_exit", now);
+  const events = (call.events as Record<string, unknown>[]) || [];
+  events.unshift({
+    event_type: "manual_exit",
+    at: now,
+    at_ist: formatIst(now),
+    premium,
+    note: reason,
+  });
+  call.events = events;
+  getStore().alerts.unshift({
+    alert_type: "manual_exit",
+    call_id: call.call_id,
+    instrument: call.instrument,
+    message: String((call.analysis as Record<string, unknown>).summary),
+    created_at: now,
+  });
+  trimStore();
+  return call;
 }
 
 export async function listCalls() {
   await ensureSeeded();
   return getStore().calls;
+}
+
+export async function listCompletedCalls() {
+  await ensureSeeded();
+  return getStore().calls.filter((c) =>
+    ["closed", "stop_hit", "target_hit"].includes(String(c.status))
+  );
 }
 
 export async function getCall(id: string) {

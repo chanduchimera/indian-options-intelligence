@@ -14,6 +14,7 @@ const NAV = [
   { href: "/dashboard/zones", label: "Demand / Supply", ready: true },
   { href: "/dashboard/calls", label: "Live Calls", ready: true },
   { href: "/dashboard/monitoring", label: "Call Monitoring", ready: true },
+  { href: "/dashboard/analysis", label: "Call Analysis", ready: true },
   { href: "/dashboard/history", label: "Call History", ready: true },
   { href: "/dashboard/tradingview", label: "TradingView Check", ready: true },
   { href: "/dashboard/data-health", label: "Data Health", ready: true },

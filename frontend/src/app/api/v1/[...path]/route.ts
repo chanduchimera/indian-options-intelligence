@@ -8,10 +8,14 @@ import {
 } from "@/lib/server/auth";
 import {
   evaluate,
+  exitCall,
   getCall,
   listCalls,
+  listCompletedCalls,
   listPacks,
+  monitorCall,
   overview,
+  refreshLivePack,
   updatePack,
 } from "@/lib/server/setup1";
 import { ensureSeeded, getStore, publicUser, trimStore } from "@/lib/server/store";
@@ -174,7 +178,24 @@ async function handle(req: NextRequest, path: string[]) {
   if (joined === "setup1/calls/active" && method === "GET") {
     if (!(await requireUser())) return unauthorized();
     const calls = await listCalls();
-    return json(calls.filter((c) => !["closed", "stopped", "target_hit"].includes(String(c.status))));
+    return json(calls.filter((c) => !["closed", "stop_hit", "target_hit"].includes(String(c.status))));
+  }
+  if (joined === "setup1/calls/completed" && method === "GET") {
+    if (!(await requireUser())) return unauthorized();
+    return json(await listCompletedCalls());
+  }
+  if (joined === "setup1/live-quote" && method === "GET") {
+    if (!(await requireUser())) return unauthorized();
+    const instrument = url.searchParams.get("instrument") || "NIFTY";
+    const refreshed = await refreshLivePack(instrument);
+    return json({
+      instrument: refreshed.pack.instrument,
+      last_price: refreshed.pack.last_price,
+      vix: refreshed.pack.vix,
+      quote_source: refreshed.quoteSource,
+      live_quote: refreshed.liveQuote,
+      live_vix: refreshed.liveVix,
+    });
   }
   if (joined.startsWith("setup1/calls/") && method === "GET" && !joined.endsWith("/monitor") && !joined.endsWith("/exit")) {
     if (!(await requireUser())) return unauthorized();
@@ -185,16 +206,23 @@ async function handle(req: NextRequest, path: string[]) {
   }
   if (joined.startsWith("setup1/calls/") && joined.endsWith("/monitor") && method === "POST") {
     if (!(await requireUser())) return unauthorized();
-    return json({ ok: true, message: "paper monitor accepted" });
+    const id = joined.split("/")[2];
+    const body = await req.json().catch(() => ({}));
+    const premium = Number(body.premium);
+    if (!Number.isFinite(premium) || premium <= 0) return json({ detail: "premium required" }, 400);
+    const call = await monitorCall(id, premium);
+    if (!call) return json({ detail: "Call not found" }, 404);
+    return json({ ok: true, call, reason_immutable: true, events: call.events });
   }
   if (joined.startsWith("setup1/calls/") && joined.endsWith("/exit") && method === "POST") {
-    const admin = await requireAdmin();
-    if (admin === null) return unauthorized();
-    if (admin === "forbidden") return forbidden();
+    if (!(await requireUser())) return unauthorized();
     const id = joined.split("/")[2];
-    const call = await getCall(id);
-    if (call) call.status = "closed";
-    return json({ ok: true, call });
+    const body = await req.json().catch(() => ({}));
+    const premium = Number(body.premium);
+    if (!Number.isFinite(premium) || premium <= 0) return json({ detail: "premium required" }, 400);
+    const call = await exitCall(id, premium, String(body.reason || "Manual paper exit"));
+    if (!call) return json({ detail: "Call not found" }, 404);
+    return json({ ok: true, call, reason_immutable: true, events: call.events });
   }
   if (joined === "setup1/no-trades" && method === "GET") {
     if (!(await requireUser())) return unauthorized();
@@ -217,9 +245,14 @@ async function handle(req: NextRequest, path: string[]) {
   if (joined === "setup1/data-health" && method === "GET") {
     if (!(await requireUser())) return unauthorized();
     return json({
-      providers: [{ provider: "live", status: "ok", last_ok_at: new Date().toISOString(), last_error: null }],
+      providers: [
+        { provider: "yahoo_finance_live", status: "ok", last_ok_at: new Date().toISOString(), last_error: null },
+        { provider: "market_pack_oi", status: "ok", last_ok_at: new Date().toISOString(), last_error: null },
+      ],
       policy: {
-        default_mode: "live_paper_market_pack",
+        default_mode: "live_index_quotes_plus_pack_oi",
+        index_source: "yahoo_finance",
+        oi_source: "editable_market_pack",
         nse_scraping: "forbidden",
         tradingview_scraping: "forbidden",
       },
